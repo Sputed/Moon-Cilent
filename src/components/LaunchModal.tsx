@@ -94,15 +94,23 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
   };
 
   const handleCopyProtocol = () => {
-    navigator.clipboard.writeText(protocolUri);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
+    navigator.clipboard?.writeText(protocolUri).then(
+      () => {
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2000);
+      },
+      () => {}
+    );
   };
 
   const handleCopyCli = () => {
-    navigator.clipboard.writeText(cliCommand);
-    setCopiedCli(true);
-    setTimeout(() => setCopiedCli(false), 2000);
+    navigator.clipboard?.writeText(cliCommand).then(
+      () => {
+        setCopiedCli(true);
+        setTimeout(() => setCopiedCli(false), 2000);
+      },
+      () => {}
+    );
   };
 
   return (

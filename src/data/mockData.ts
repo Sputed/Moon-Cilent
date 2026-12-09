@@ -1,4 +1,8 @@
 import { RobloxGame, RobloxAccount, ServerInstance } from '../types/launcher';
+import bloxFruitsThumb from '../assets/images/game_blox_fruits_1793251364833.jpg';
+import heroShowcaseBanner from '../assets/images/roblox_hero_showcase_1793251365201.jpg';
+import doorsThumb from '../assets/images/game_doors_horror_1793251365391.jpg';
+import petSimThumb from '../assets/images/game_pet_simulator_1793251366189.jpg';
 
 export const PROMOTED_GAME_PLACE_ID = '120146302941738';
 
@@ -32,8 +36,8 @@ export const INITIAL_GAMES: RobloxGame[] = [
     rating: 94,
     activePlayers: 482390,
     totalVisits: '18.4B',
-    thumbnail: '/src/assets/images/game_blox_fruits_1793251364833.jpg',
-    bannerImage: '/src/assets/images/roblox_hero_showcase_1793251365201.jpg',
+    thumbnail: bloxFruitsThumb,
+    bannerImage: heroShowcaseBanner,
     description: 'Explore vast uncharted oceans, discover mystical elemental fruits, defeat raid bosses, and master legendary swordsmanship in this acclaimed anime adventure.',
     lastUpdated: 'Yesterday',
     maxServerSize: 12,
@@ -48,7 +52,7 @@ export const INITIAL_GAMES: RobloxGame[] = [
     rating: 92,
     activePlayers: 89400,
     totalVisits: '5.2B',
-    thumbnail: '/src/assets/images/game_doors_horror_1793251365391.jpg',
+    thumbnail: doorsThumb,
     description: 'A psychological roguelite horror experience traversing 100 atmospheric hotel rooms and subterranean mines. Evade lurking entities, solve spatial puzzles, and survive with friends.',
     lastUpdated: '3 days ago',
     maxServerSize: 4,
@@ -63,7 +67,7 @@ export const INITIAL_GAMES: RobloxGame[] = [
     rating: 91,
     activePlayers: 124500,
     totalVisits: '7.8B',
-    thumbnail: '/src/assets/images/game_pet_simulator_1793251366189.jpg',
+    thumbnail: petSimThumb,
     description: 'Hatch legendary pets, explore massive voxel biomes, unlock glowing enchanted gates, and trade exclusive companions in the definitive collecting simulator.',
     lastUpdated: '12 hours ago',
     maxServerSize: 24,

@@ -199,6 +199,11 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               src={featuredGame.bannerImage || featuredGame.thumbnail || heroShowcaseFallback}
               alt={featuredGame.name}
               referrerPolicy="no-referrer"
+              onError={(e) => {
+                if (e.currentTarget.src !== heroShowcaseFallback) {
+                  e.currentTarget.src = heroShowcaseFallback;
+                }
+              }}
               className="w-full h-full object-cover object-center opacity-50 scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/65 to-black/20" />
@@ -212,6 +217,9 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   src={featuredGame.iconUrl || featuredGame.thumbnail}
                   alt={`${featuredGame.name} Icon`}
                   referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
                   className="w-16 h-16 md:w-20 md:h-20 rounded-2xl object-cover shrink-0 border-2 border-white/25 shadow-xl bg-neutral-800"
                 />
               )}

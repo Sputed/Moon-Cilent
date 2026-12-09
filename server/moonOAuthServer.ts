@@ -4,7 +4,7 @@ import {
   loadOrGenerateMoonOAuthKeys,
   getPublicOAuthKeysInfo,
   signJwtRs256,
-} from './moonOAuthKeys';
+} from './moonOAuthKeys.ts';
 
 export interface MoonOAuthUser {
   sub: string;

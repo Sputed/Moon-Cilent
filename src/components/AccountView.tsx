@@ -97,9 +97,13 @@ export const AccountView: React.FC<AccountViewProps> = ({
   }, [currentAccount.id]);
 
   const handleCopyUserId = () => {
-    navigator.clipboard.writeText(currentAccount.id);
-    setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 2000);
+    navigator.clipboard?.writeText(currentAccount.id).then(
+      () => {
+        setCopiedId(true);
+        setTimeout(() => setCopiedId(false), 2000);
+      },
+      () => {}
+    );
   };
 
   const handleLinkNewAccount = async (e: React.FormEvent) => {

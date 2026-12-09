@@ -1,12 +1,11 @@
 import 'dotenv/config';
-import express, { Request, Response } from 'express';
+import express, { type Request, type Response } from 'express';
 import http from 'http';
 import crypto from 'crypto';
-import { createServer as createViteServer } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { registerMoonOAuthServer } from './server/moonOAuthServer';
-import { registerAuthJsMoon } from './server/authJsRoblox';
+import { registerMoonOAuthServer } from './server/moonOAuthServer.ts';
+import { registerAuthJsMoon } from './server/authJsRoblox.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -399,13 +398,24 @@ app.get('/api/roblox/games/live', async (req: Request, res: Response) => {
       rawGames = json.games || [];
     }
 
-    const universeIds = rawGames.map((g) => g.universeId).filter(Boolean);
-    const [iconsMap, detailsMap] = await Promise.all([
-      fetchGameIcons(universeIds),
-      fetchGameDetailsMap(universeIds),
-    ]);
+    let transformedGames: any[] = [];
+    if (rawGames.length > 0) {
+      const universeIds = rawGames.map((g) => g.universeId).filter(Boolean);
+      const [iconsMap, detailsMap] = await Promise.all([
+        fetchGameIcons(universeIds),
+        fetchGameDetailsMap(universeIds),
+      ]);
+      transformedGames = transformRawGames(rawGames, iconsMap, detailsMap, 'rbx', 'All');
+    } else {
+      // Fallback to hydrated multi-sort catalog so the grid never shrinks to 1 item
+      const allLive = await fetchAllExploreGames();
+      transformedGames = allLive.slice(0, 36);
+    }
 
-    let transformedGames = transformRawGames(rawGames, iconsMap, detailsMap, 'rbx', 'All');
+    if (transformedGames.length === 0) {
+      return res.status(502).json({ error: 'Live Roblox catalog temporarily unavailable' });
+    }
+
     if (promotedGame) {
       transformedGames = [
         promotedGame,
@@ -1808,6 +1818,7 @@ async function startServer() {
   const httpServer = http.createServer(app);
 
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: { server: httpServer },
@@ -1818,9 +1829,35 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(
+      express.static(distDir, {
+        index: false,
+        setHeaders(res, filePath) {
+          if (
+            filePath.endsWith('index.html') ||
+            filePath.endsWith('sw.js') ||
+            filePath.endsWith('manifest.webmanifest')
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      })
+    );
+
+    // Return proper 404s for unmatched API, Auth, OAuth, or missing static asset paths
+    app.use(['/api', '/auth', '/oauth'], (_req, res) => {
+      res.status(404).json({ error: 'Endpoint not found' });
+    });
+    app.use(['/assets', '/src'], (_req, res) => {
+      res.status(404).type('text/plain').send('Asset not found');
+    });
+
     app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.sendFile(path.join(distDir, 'index.html'));
     });
   }
 

@@ -60,9 +60,13 @@ export const ServerBrowserView: React.FC<ServerBrowserViewProps> = ({
   }, [selectedGame]);
 
   const handleCopyJobId = (jobId: string) => {
-    navigator.clipboard.writeText(jobId);
-    setCopiedJobId(jobId);
-    setTimeout(() => setCopiedJobId(null), 2000);
+    navigator.clipboard?.writeText(jobId).then(
+      () => {
+        setCopiedJobId(jobId);
+        setTimeout(() => setCopiedJobId(null), 2000);
+      },
+      () => {}
+    );
   };
 
   // Sort servers

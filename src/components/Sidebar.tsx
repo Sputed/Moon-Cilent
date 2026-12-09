@@ -8,6 +8,7 @@ import {
   Gamepad2,
   Bookmark,
   Sliders,
+  PlusCircle,
   X,
 } from 'lucide-react';
 import { MoonLogo } from './MoonLogo';
@@ -25,6 +26,9 @@ interface SidebarProps {
   bookmarkedGames: RobloxGame[];
   onOpenBookmarkedGame: (game: RobloxGame) => void;
   onUnpinBookmark: (game: RobloxGame) => void;
+  isOpenMobile?: boolean;
+  onCloseMobile?: () => void;
+  onQuickLaunchPlaceId?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -37,8 +41,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
   bookmarkedGames,
   onOpenBookmarkedGame,
   onUnpinBookmark,
+  isOpenMobile = false,
+  onCloseMobile,
+  onQuickLaunchPlaceId,
 }) => {
-  const navItems: { id: TabId; label: string; icon: React.FC<{ className?: string }>; iconUrl?: string | null; badge?: string }[] = [
+  const navItems: {
+    id: TabId;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+    iconUrl?: string | null;
+    badge?: string;
+  }[] = [
     { id: 'discover', label: 'Every Game on Roblox', icon: Compass },
     ...(selectedGameName
       ? [{ id: 'game' as TabId, label: selectedGameName, icon: Gamepad2, iconUrl: selectedGameIconUrl }]
@@ -48,13 +61,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'account', label: 'Roblox Account System', icon: UserCheck, badge: `@${activeUsername}` },
   ];
 
-  return (
-    <aside className="w-64 shrink-0 flex flex-col justify-between border-r border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#202124] p-3 transition-colors overflow-y-auto">
+  const handleSelect = (tab: TabId) => {
+    onSelectTab(tab);
+    onCloseMobile?.();
+  };
+
+  const sidebarContent = (isDrawer: boolean) => (
+    <div className="flex flex-col justify-between h-full">
       <div className="space-y-5">
         {/* Primary Navigation */}
         <div className="space-y-1">
-          <div className="px-3 py-2 text-[11px] font-semibold text-neutral-400 dark:text-neutral-500 tracking-wider uppercase">
-            Moon Client
+          <div className="px-3 py-2 flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-neutral-400 dark:text-neutral-500 tracking-wider uppercase">
+              Moon Client
+            </span>
+            {isDrawer && onCloseMobile && (
+              <button
+                type="button"
+                onClick={onCloseMobile}
+                aria-label="Close navigation menu"
+                className="p-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
           {navItems.map((item) => {
@@ -63,7 +93,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             return (
               <button
                 key={item.id}
-                onClick={() => onSelectTab(item.id)}
+                onClick={() => handleSelect(item.id)}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
                   isActive
                     ? 'bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] shadow-xs font-semibold'
@@ -79,7 +109,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       className="w-4 h-4 rounded object-cover shrink-0 bg-neutral-200 dark:bg-neutral-700"
                     />
                   ) : (
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]' : 'text-neutral-500 dark:text-neutral-400'}`} />
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        isActive
+                          ? 'text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]'
+                          : 'text-neutral-500 dark:text-neutral-400'
+                      }`}
+                    />
                   )}
                   <span className="truncate">{item.label}</span>
                 </div>
@@ -91,6 +127,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </button>
             );
           })}
+
+          {onQuickLaunchPlaceId && (
+            <button
+              type="button"
+              onClick={() => {
+                onCloseMobile?.();
+                onQuickLaunchPlaceId();
+              }}
+              className="xl:hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] hover:bg-[var(--moon-accent-tint)] dark:hover:bg-[var(--moon-accent-soft)] transition-all"
+            >
+              <PlusCircle className="w-4 h-4 shrink-0" />
+              <span>Direct Place ID</span>
+            </button>
+          )}
         </div>
 
         {/* Bookmarked / Pinned Games Section */}
@@ -117,7 +167,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/50'
                         : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-[#303134]'
                     }`}
-                    onClick={() => onOpenBookmarkedGame(game)}
+                    onClick={() => {
+                      onOpenBookmarkedGame(game);
+                      onCloseMobile?.();
+                    }}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       {game.thumbnail ? (
@@ -203,6 +256,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </p>
         </div>
       </div>
-    </aside>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop Docked Rail */}
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col border-r border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#202124] p-3 transition-colors overflow-y-auto">
+        {sidebarContent(false)}
+      </aside>
+
+      {/* Mobile / Tablet Slide-Over Drawer */}
+      {isOpenMobile && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-black/55 backdrop-blur-xs"
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full flex flex-col border-r border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#202124] p-3 overflow-y-auto shadow-2xl">
+            {sidebarContent(true)}
+          </aside>
+        </div>
+      )}
+    </>
   );
 };

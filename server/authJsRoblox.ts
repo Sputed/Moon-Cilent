@@ -7,7 +7,7 @@ import {
   rotateMoonOAuthKeys,
   getPublicOAuthKeysInfo,
   getAuthSecretList,
-} from './moonOAuthKeys';
+} from './moonOAuthKeys.ts';
 
 export interface MoonOAuthProfile extends Record<string, any> {
   sub: string;
@@ -88,7 +88,7 @@ export function MoonProvider(options: {
 function buildAuthConfig(port: string | number): ExpressAuthConfig {
   const keys = loadOrGenerateMoonOAuthKeys();
   const baseUrl = getAppBaseUrl(undefined, port);
-  const isHttps = baseUrl.startsWith('https://') || process.env.NODE_ENV === 'production';
+  const isHttps = baseUrl.startsWith('https://');
 
   const iframeCookieOptions = {
     httpOnly: true,

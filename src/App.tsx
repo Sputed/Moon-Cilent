@@ -70,7 +70,17 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<TabId>('discover');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('moon_client_theme');
+      if (saved === 'light') return false;
+      if (saved === 'dark') return true;
+    } catch {
+      // Ignore storage error
+    }
+    return true;
+  });
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [clientTweaks, setClientTweaks] = useState<ClientTweaksSettings>(() => loadClientTweaks());
   const [isLiveLoading, setIsLiveLoading] = useState(false);
   const [activeFilter, setActiveFilter] = useState('top-playing-now');
@@ -225,6 +235,16 @@ export default function App() {
       // Safe fallback
     }
   }, [bookmarkedGames]);
+
+  // Persist & sync Dark Mode class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDarkMode);
+    try {
+      localStorage.setItem('moon_client_theme', isDarkMode ? 'dark' : 'light');
+    } catch {
+      // Safe fallback
+    }
+  }, [isDarkMode]);
 
   // Persist Client Tweaks & sync Material You palette CSS variables
   useEffect(() => {
@@ -536,7 +556,7 @@ export default function App() {
   };
 
   return (
-    <div className={`min-h-screen ${isDarkMode ? 'dark bg-[#202124] text-neutral-100' : 'bg-[#f8f9fa] text-neutral-900'} flex flex-col font-sans transition-colors selection:bg-[var(--moon-accent)] selection:text-white`}>
+    <div className="min-h-screen bg-[#f8f9fa] dark:bg-[#202124] text-neutral-900 dark:text-neutral-100 flex flex-col font-sans transition-colors selection:bg-[var(--moon-accent)] selection:text-white">
       {/* Non-intrusive Offline Banner when disconnected */}
       <OfflineIndicator />
 
@@ -551,7 +571,7 @@ export default function App() {
         onOpenAccountModal={() => setIsAccountModalOpen(true)}
         onQuickLaunchPlaceId={handlePromptPlaceId}
         isDarkMode={isDarkMode}
-        onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
+        onToggleDarkMode={() => setIsDarkMode((d) => !d)}
         apiStatus={apiStatus}
         onOpenConnectionModal={() => setIsConnectionModalOpen(true)}
         onOpenInstallModal={() => setIsInstallModalOpen(true)}
@@ -560,11 +580,12 @@ export default function App() {
           setSearchQuery('');
         }}
         tweaksActive={activeTab === 'tweaks'}
+        onToggleMobileMenu={() => setIsMobileSidebarOpen((v) => !v)}
       />
 
       {/* Main Container: Sidebar + Viewport */}
-      <div className="flex-1 flex max-w-[1600px] w-full mx-auto overflow-hidden">
-        {/* Navigation Rail */}
+      <div className="flex-1 flex max-w-[1600px] w-full mx-auto overflow-x-hidden">
+        {/* Navigation Rail + Mobile Drawer */}
         <Sidebar
           activeTab={activeTab}
           onSelectTab={(tab) => {
@@ -578,10 +599,13 @@ export default function App() {
           bookmarkedGames={bookmarkedGames}
           onOpenBookmarkedGame={handleOpenGameInApp}
           onUnpinBookmark={handleToggleBookmark}
+          isOpenMobile={isMobileSidebarOpen}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
+          onQuickLaunchPlaceId={() => handlePromptPlaceId()}
         />
 
         {/* Viewport Content Area */}
-        <main className="flex-1 overflow-y-auto p-6 md:p-8">
+        <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 md:p-8">
           {activeTab === 'discover' && (
             <DiscoverView
               games={games.map((g) => ({
@@ -610,26 +634,27 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'game' && selectedInAppGame && (
-            <InAppGameView
-              game={(() => {
-                const base =
-                  games.find((g) => g.placeId === selectedInAppGame.placeId) ||
-                  selectedInAppGame;
-                return {
+          {activeTab === 'game' && (() => {
+            const targetGame = selectedInAppGame || promotedGame || games[0];
+            if (!targetGame) return null;
+            const base =
+              games.find((g) => g.placeId === targetGame.placeId) || targetGame;
+            return (
+              <InAppGameView
+                game={{
                   ...base,
                   isBookmarked: bookmarkedGames.some((b) => b.placeId === base.placeId),
-                };
-              })()}
-              currentAccount={currentAccount}
-              onBack={() => setActiveTab('discover')}
-              onToggleFavorite={handleToggleFavorite}
-              onToggleBookmark={handleToggleBookmark}
-              onLaunchWithModal={handleLaunchGame}
-              clientTweaks={clientTweaks}
-              onOpenTweaks={() => setActiveTab('tweaks')}
-            />
-          )}
+                }}
+                currentAccount={currentAccount}
+                onBack={() => setActiveTab('discover')}
+                onToggleFavorite={handleToggleFavorite}
+                onToggleBookmark={handleToggleBookmark}
+                onLaunchWithModal={handleLaunchGame}
+                clientTweaks={clientTweaks}
+                onOpenTweaks={() => setActiveTab('tweaks')}
+              />
+            );
+          })()}
 
           {activeTab === 'servers' && (
             <ServerBrowserView
