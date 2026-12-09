@@ -293,8 +293,10 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
     }, 1100);
   };
 
-  // Direct numeric Place ID check
-  const isDirectPlaceId = /^\d{5,12}$/.test(searchQuery.trim());
+  // Direct numeric Place ID or roblox.com/games/<id> URL check
+  const placeUrlMatch = searchQuery.trim().match(/roblox\.com\/games\/(\d+)/i);
+  const directPlaceId = placeUrlMatch?.[1] || (/^\d{5,12}$/.test(searchQuery.trim()) ? searchQuery.trim() : '');
+  const isDirectPlaceId = Boolean(directPlaceId);
 
   const filterCounts = {
     all: results.totalCount,
@@ -310,7 +312,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
       <div className="relative flex items-center w-full">
         <div className="absolute left-3.5 text-neutral-400 dark:text-neutral-500 pointer-events-none">
           {isLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin text-[#1a73e8] dark:text-[#8ab4f8]" />
+            <Loader2 className="w-4 h-4 animate-spin text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
           ) : (
             <Search className="w-4 h-4" />
           )}
@@ -334,13 +336,13 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
                 subtitle: isDirectPlaceId ? 'Direct Place ID' : 'Manual search',
               });
               if (isDirectPlaceId && onQuickLaunchPlaceId) {
-                onQuickLaunchPlaceId(searchQuery.trim());
+                onQuickLaunchPlaceId(directPlaceId);
                 setIsOpen(false);
               }
             }
           }}
           placeholder="Unified search: games, players, groups, catalog or Place ID..."
-          className="w-full h-10 pl-10 pr-24 text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 bg-neutral-100 dark:bg-[#303134] hover:bg-neutral-200/70 dark:hover:bg-[#3c4043] focus:bg-white dark:focus:bg-[#303134] rounded-full border border-transparent focus:border-[#1a73e8] dark:focus:border-[#8ab4f8] focus:outline-none transition-all shadow-none focus:shadow-md"
+          className="w-full h-10 pl-10 pr-24 text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 bg-neutral-100 dark:bg-[#303134] hover:bg-neutral-200/70 dark:hover:bg-[#3c4043] focus:bg-white dark:focus:bg-[#303134] rounded-full border border-transparent focus:border-[var(--moon-accent)] dark:focus:border-[var(--moon-accent-light)] focus:outline-none transition-all shadow-none focus:shadow-md"
         />
 
         <div className="absolute right-3 flex items-center gap-1.5">
@@ -400,7 +402,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
               onClick={() => setActiveCategory('games')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                 activeCategory === 'games'
-                  ? 'bg-[#1a73e8] text-white shadow-2xs font-semibold'
+                  ? 'bg-[var(--moon-accent)] text-white shadow-2xs font-semibold'
                   : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
               }`}
             >
@@ -417,7 +419,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
               onClick={() => setActiveCategory('users')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                 activeCategory === 'users'
-                  ? 'bg-[#1a73e8] text-white shadow-2xs font-semibold'
+                  ? 'bg-[var(--moon-accent)] text-white shadow-2xs font-semibold'
                   : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
               }`}
             >
@@ -434,7 +436,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
               onClick={() => setActiveCategory('groups')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                 activeCategory === 'groups'
-                  ? 'bg-[#1a73e8] text-white shadow-2xs font-semibold'
+                  ? 'bg-[var(--moon-accent)] text-white shadow-2xs font-semibold'
                   : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
               }`}
             >
@@ -451,7 +453,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
               onClick={() => setActiveCategory('catalog')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                 activeCategory === 'catalog'
-                  ? 'bg-[#1a73e8] text-white shadow-2xs font-semibold'
+                  ? 'bg-[var(--moon-accent)] text-white shadow-2xs font-semibold'
                   : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
               }`}
             >
@@ -467,17 +469,17 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
 
           {/* Direct Place ID Quick Launch Card */}
           {isDirectPlaceId && onQuickLaunchPlaceId && (
-            <div className="p-3 bg-blue-50 dark:bg-blue-950/40 border-b border-blue-200 dark:border-blue-900/60 flex items-center justify-between">
+            <div className="p-3 bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] border-b border-[var(--moon-accent)]/25 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-[#1a73e8] text-white flex items-center justify-center font-mono font-bold text-xs">
+                <div className="w-7 h-7 rounded-lg bg-[var(--moon-accent)] text-white flex items-center justify-center font-mono font-bold text-xs">
                   #
                 </div>
                 <div>
                   <div className="text-xs font-bold text-neutral-900 dark:text-neutral-100">
-                    Direct Launch Place ID #{searchQuery.trim()}
+                    Direct Launch Place ID #{directPlaceId}
                   </div>
                   <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                    Connect directly to Roblox datacenter for this place.
+                    Connect directly to official Roblox.com experience #{directPlaceId}.
                   </div>
                 </div>
               </div>
@@ -486,12 +488,12 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
                   saveHistoryEntry({
                     query: searchQuery.trim(),
                     category: 'placeId',
-                    subtitle: 'Direct Place ID',
+                    subtitle: `Place #${directPlaceId}`,
                   });
-                  onQuickLaunchPlaceId(searchQuery.trim());
+                  onQuickLaunchPlaceId(directPlaceId);
                   setIsOpen(false);
                 }}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-semibold rounded-lg transition-colors shadow-2xs"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--moon-accent)] hover:bg-[var(--moon-accent-hover)] text-white text-xs font-semibold rounded-lg transition-colors shadow-2xs"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 Launch Place
@@ -522,7 +524,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
                         onClick={() => handleReselectHistory(entry)}
                         className="flex items-center gap-1.5 px-2.5 py-1 bg-neutral-100 dark:bg-neutral-700/60 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-xs text-neutral-700 dark:text-neutral-200 rounded-lg transition-colors"
                       >
-                        <Clock className="w-3 h-3 text-[#1a73e8] dark:text-[#8ab4f8]" />
+                        <Clock className="w-3 h-3 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
                         <span>{entry.query}</span>
                       </button>
                     ))}
@@ -537,7 +539,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
                 <div>
                   <div className="flex items-center justify-between px-2 mb-2">
                     <span className="text-[11px] font-semibold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider flex items-center gap-1.5">
-                      <History className="w-3.5 h-3.5 text-[#1a73e8] dark:text-[#8ab4f8]" />
+                      <History className="w-3.5 h-3.5 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
                       <span>Local Search History ({searchHistory.length})</span>
                     </span>
                     {searchHistory.length > 0 && (
@@ -577,7 +579,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
                                 {entry.query}
                               </div>
                               <div className="text-[10px] text-neutral-400 dark:text-neutral-500 flex items-center gap-1.5">
-                                <span className="text-[#1a73e8] dark:text-[#8ab4f8] font-medium">
+                                <span className="text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] font-medium">
                                   {CATEGORY_LABELS[entry.category]}
                                 </span>
                                 {entry.subtitle && (
@@ -626,7 +628,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
                         className="flex items-center justify-between px-3 py-2 text-left rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-700/50 transition-colors group"
                       >
                         <div className="flex items-center gap-2 truncate">
-                          <Sparkles className="w-3.5 h-3.5 text-[#1a73e8] dark:text-[#8ab4f8] shrink-0" />
+                          <Sparkles className="w-3.5 h-3.5 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] shrink-0" />
                           <span className="text-xs font-medium text-neutral-800 dark:text-neutral-200 truncate">
                             {s}
                           </span>
@@ -647,7 +649,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
                   <div>
                     <div className="flex items-center justify-between px-2 mb-2">
                       <span className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
-                        <Compass className="w-3.5 h-3.5 text-[#1a73e8]" />
+                        <Compass className="w-3.5 h-3.5 text-[var(--moon-accent)]" />
                         Experiences ({results.games.length})
                       </span>
                     </div>
@@ -677,7 +679,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
                                 className="w-10 h-10 rounded-xl object-cover shrink-0 bg-neutral-200 dark:bg-neutral-700"
                               />
                             ) : (
-                              <div className="w-10 h-10 rounded-xl bg-[#1a73e8]/20 text-[#1a73e8] dark:text-[#8ab4f8] flex items-center justify-center font-bold text-xs shrink-0">
+                              <div className="w-10 h-10 rounded-xl bg-[var(--moon-accent-soft)] text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] flex items-center justify-center font-bold text-xs shrink-0">
                                 RBX
                               </div>
                             )}
@@ -733,7 +735,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
                                 onLaunchGame(game);
                                 setIsOpen(false);
                               }}
-                              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-semibold rounded-lg transition-all shadow-2xs"
+                              className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--moon-accent)] hover:bg-[var(--moon-accent-hover)] text-white text-xs font-semibold rounded-lg transition-all shadow-2xs"
                             >
                               <Play className="w-3 h-3 fill-current" />
                               <span>Open</span>
@@ -770,7 +772,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
                                 className="w-9 h-9 rounded-full object-cover shrink-0 bg-neutral-200 dark:bg-neutral-700"
                               />
                             ) : (
-                              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#1a73e8] to-[#34a853] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[var(--moon-accent)] to-[#34a853] text-white flex items-center justify-center font-bold text-xs shrink-0">
                                 {user.username.charAt(0).toUpperCase()}
                               </div>
                             )}
@@ -801,7 +803,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
                                   onSelectUser(user);
                                   setIsOpen(false);
                                 }}
-                                className="px-2 py-1 text-[11px] font-medium text-[#1a73e8] dark:text-[#8ab4f8] hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors whitespace-nowrap"
+                                className="px-2 py-1 text-[11px] font-medium text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] hover:bg-[var(--moon-accent-tint)] dark:hover:bg-[var(--moon-accent-soft)] rounded-lg transition-colors whitespace-nowrap"
                               >
                                 View / Link
                               </button>
@@ -909,8 +911,11 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                       {results.items.map((item) => (
-                        <div
+                        <a
                           key={item.id}
+                          href={`https://www.roblox.com/catalog/${item.id}`}
+                          target="_blank"
+                          rel="noreferrer"
                           className="flex items-center justify-between p-2 rounded-xl hover:bg-neutral-100 dark:hover:bg-[#3c4043] transition-colors border border-neutral-200/50 dark:border-neutral-700/50"
                         >
                           <div className="flex items-center gap-2.5 min-w-0 pr-2">
@@ -937,11 +942,12 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1 text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
+                          <div className="flex items-center gap-1.5 text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
                             <Coins className="w-3 h-3" />
                             <span>{item.price > 0 ? item.price.toLocaleString() : 'Free'}</span>
+                            <ExternalLink className="w-3 h-3 text-neutral-400" />
                           </div>
-                        </div>
+                        </a>
                       ))}
                     </div>
                   </div>

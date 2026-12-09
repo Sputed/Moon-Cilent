@@ -103,9 +103,25 @@ function buildAuthConfig(port: string | number): ExpressAuthConfig {
     trustHost: true,
     logger: {
       error(error) {
-        const msg = String((error as any)?.cause?.message || error?.message || '');
-        if (error?.name === 'JWTSessionError' && msg.includes('no matching decryption secret')) {
-          console.warn('[auth] Stale or undecryptable session cookie detected; clearing cookie.');
+        const errAny = error as any;
+        const msg = [
+          errAny?.message,
+          errAny?.cause?.message,
+          errAny?.cause?.err?.message,
+          errAny?.cause?.err?.code,
+        ]
+          .filter(Boolean)
+          .join(' | ')
+          .toLowerCase();
+
+        if (
+          (errAny?.name === 'JWTSessionError' || errAny?.type === 'JWTSessionError') &&
+          (msg.includes('no matching decryption secret') ||
+            msg.includes('decryption') ||
+            msg.includes('invalid compact jwe') ||
+            msg.includes('invalid jwt'))
+        ) {
+          console.info('[auth] Stale or undecryptable session cookie cleared.');
           return;
         }
         console.error(error);
@@ -260,7 +276,7 @@ export function registerAuthJsMoon(
 
   /**
    * GET /api/oauth/roblox/status & /api/oauth/moon/status
-   * Reports self-hosted Moon OAuth + Auth.js status, callback URL, and active cryptographic key metadata
+   * Reports self-hosted Moon OAuth status, callback URL, and cryptographic key metadata
    */
   app.get(['/api/oauth/roblox/status', '/api/oauth/moon/status'], (req: Request, res: Response) => {
     const baseUrl = getAppBaseUrl(req, port);
@@ -369,7 +385,7 @@ async function resolveAuthJsSession(
             authenticated: true,
             account: {
               ...account,
-              role: 'Moon OAuth · Linked Roblox',
+              role: String(userAny.providerLabel || 'Moon OAuth · Linked Roblox'),
               lastActive: 'Signed in via Moon OAuth',
             },
             oauthConfigured: true,

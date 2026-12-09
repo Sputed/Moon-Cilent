@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, Sun, ChevronDown, Download, PlusCircle, Radio, Monitor } from 'lucide-react';
+import { Moon, Sun, ChevronDown, Download, PlusCircle, Radio, Monitor, ExternalLink, Globe, Sliders } from 'lucide-react';
 import { RobloxAccount, RobloxGame, RobloxUserSearchResult } from '../types/launcher';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { UnifiedSearchBar } from './UnifiedSearchBar';
@@ -19,6 +19,8 @@ interface HeaderProps {
   apiStatus?: import('../types/launcher').RobloxApiStatus | null;
   onOpenConnectionModal?: () => void;
   onOpenInstallModal?: () => void;
+  onOpenTweaks?: () => void;
+  tweaksActive?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -35,6 +37,8 @@ export const Header: React.FC<HeaderProps> = ({
   apiStatus,
   onOpenConnectionModal,
   onOpenInstallModal,
+  onOpenTweaks,
+  tweaksActive = false,
 }) => {
   const { isInstallable, isInstalled, install } = usePWAInstall();
 
@@ -57,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
             <span className="text-base font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
               Moon
             </span>
-            <span className="text-base font-bold tracking-tight text-[#1a73e8] dark:text-[#8ab4f8]">
+            <span className="text-base font-bold tracking-tight text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]">
               Client
             </span>
           </div>
@@ -77,7 +81,7 @@ export const Header: React.FC<HeaderProps> = ({
         onQuickLaunchPlaceId={(id) => onQuickLaunchPlaceId(id)}
       />
 
-      {/* Right Controls: Quick Place ID, Theme Toggle, Roblox Account Button */}
+      {/* Right Controls: Quick Place ID, Tweaks & Ajar, Theme Toggle, Roblox Account Button */}
       <div className="flex items-center gap-3 shrink-0">
 
         {/* Roblox API & Network Connection Status Indicator */}
@@ -87,7 +91,7 @@ export const Header: React.FC<HeaderProps> = ({
           className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-full border transition-all text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-[#303134] border-neutral-200 dark:border-neutral-700/80"
         >
           <div className="relative flex items-center justify-center">
-            <Radio className={`w-3.5 h-3.5 ${apiStatus?.connected ? 'text-emerald-500 animate-pulse' : 'text-amber-500'}`} />
+            <Radio className={`w-3.5 h-3.5 ${apiStatus?.connected ? 'text-emerald-500' : 'text-amber-500'}`} />
           </div>
           <span className="hidden md:inline">
             {apiStatus?.connected ? 'Roblox Connected' : 'Roblox Network'}
@@ -100,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Direct Place Launch Button */}
         <button
           onClick={() => onQuickLaunchPlaceId()}
-          className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1a73e8] dark:text-[#8ab4f8] hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg transition-colors whitespace-nowrap"
+          className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] hover:bg-[var(--moon-accent-tint)] dark:hover:bg-[var(--moon-accent-soft)] rounded-lg transition-colors whitespace-nowrap"
         >
           <PlusCircle className="w-3.5 h-3.5" />
           Direct Place ID
@@ -113,10 +117,23 @@ export const Header: React.FC<HeaderProps> = ({
             title="Install Moon Client App"
             className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200 bg-neutral-100 dark:bg-[#303134] hover:bg-neutral-200 dark:hover:bg-[#3c4043] rounded-full transition-colors whitespace-nowrap"
           >
-            <Monitor className="w-3.5 h-3.5 text-[#1a73e8] dark:text-[#8ab4f8]" />
+            <Monitor className="w-3.5 h-3.5 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
             <span>Install App</span>
           </button>
         )}
+
+        {/* Official Roblox.com Website Link */}
+        <a
+          href="https://www.roblox.com/home"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Open Official Roblox.com Website"
+          className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200 bg-neutral-100 dark:bg-[#303134] hover:bg-neutral-200 dark:hover:bg-[#3c4043] rounded-full transition-colors whitespace-nowrap"
+        >
+          <Globe className="w-3.5 h-3.5 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
+          <span>Roblox.com</span>
+          <ExternalLink className="w-3 h-3 opacity-70" />
+        </a>
 
         {/* Official Roblox Download CTA */}
         <a
@@ -124,11 +141,27 @@ export const Header: React.FC<HeaderProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           title="Download Official Roblox Client"
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#1a73e8] hover:bg-[#1557b0] rounded-full transition-colors whitespace-nowrap shadow-xs"
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[var(--moon-accent)] hover:bg-[var(--moon-accent-hover)] rounded-full transition-colors whitespace-nowrap shadow-xs"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Download Roblox</span>
         </a>
+
+        {/* Client Tweaks & Ajar Shortcut */}
+        {onOpenTweaks && (
+          <button
+            onClick={onOpenTweaks}
+            title="Client Tweaks, FPS Unlocker, Material You & Ajar Browser Play"
+            className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap ${
+              tweaksActive
+                ? 'bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]'
+                : 'text-neutral-700 dark:text-neutral-200 bg-neutral-100 dark:bg-[#303134] hover:bg-neutral-200 dark:hover:bg-[#3c4043]'
+            }`}
+          >
+            <Sliders className="w-3.5 h-3.5 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
+            <span>Tweaks &amp; Ajar</span>
+          </button>
+        )}
 
         {/* Dark/Light mode toggle */}
         <button
@@ -152,7 +185,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="w-7 h-7 rounded-full object-cover"
             />
           ) : (
-            <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#1a73e8] to-[#34a853] flex items-center justify-center text-white text-xs font-bold">
+            <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[var(--moon-accent)] to-[#34a853] flex items-center justify-center text-white text-xs font-bold">
               {currentAccount.username.charAt(0).toUpperCase()}
             </div>
           )}
@@ -162,7 +195,7 @@ export const Header: React.FC<HeaderProps> = ({
               {currentAccount.displayName}
             </span>
             {currentAccount.isVerified && (
-              <span className="text-[10px] text-[#1a73e8] dark:text-[#8ab4f8] font-bold">✓</span>
+              <span className="text-[10px] text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] font-bold">✓</span>
             )}
           </div>
           <ChevronDown className="w-3.5 h-3.5 text-neutral-400" />

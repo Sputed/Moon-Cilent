@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Loader2, Play } from 'lucide-react';
 import { RobloxGame, RobloxAccount, ServerInstance, RobloxUserSearchResult, RobloxApiStatus } from './types/launcher';
-import { INITIAL_GAMES, INITIAL_ACCOUNTS } from './data/mockData';
+import { INITIAL_GAMES, INITIAL_ACCOUNTS, PROMOTED_GAME_PLACE_ID } from './data/mockData';
 import { Header } from './components/Header';
 import { Sidebar, TabId } from './components/Sidebar';
 import { DiscoverView } from './components/DiscoverView';
@@ -14,6 +14,13 @@ import { InstallAppModal } from './components/InstallAppModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { InAppGameView } from './components/InAppGameView';
 import { MoonOAuthModal } from './components/MoonOAuthModal';
+import { ClientTweaksView } from './components/ClientTweaksView';
+import {
+  ClientTweaksSettings,
+  loadClientTweaks,
+  saveClientTweaks,
+  applyMaterialYouTheme,
+} from './utils/clientTweaks';
 import {
   fetchLiveRobloxGames,
   fetchFullRobloxAccount,
@@ -64,6 +71,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('discover');
   const [searchQuery, setSearchQuery] = useState('');
   const [isDarkMode, setIsDarkMode] = useState(true);
+  const [clientTweaks, setClientTweaks] = useState<ClientTweaksSettings>(() => loadClientTweaks());
   const [isLiveLoading, setIsLiveLoading] = useState(false);
   const [activeFilter, setActiveFilter] = useState('top-playing-now');
 
@@ -72,6 +80,7 @@ export default function App() {
 
   // Selected game displayed directly inside the Moon Client viewport
   const [selectedInAppGame, setSelectedInAppGame] = useState<RobloxGame | null>(null);
+  const [promotedGame, setPromotedGame] = useState<RobloxGame>(INITIAL_GAMES[0]);
 
   // Persistent bookmarked / pinned games for Sidebar quick access
   const [bookmarkedGames, setBookmarkedGames] = useState<RobloxGame[]>(() => {
@@ -217,6 +226,12 @@ export default function App() {
     }
   }, [bookmarkedGames]);
 
+  // Persist Client Tweaks & sync Material You palette CSS variables
+  useEffect(() => {
+    saveClientTweaks(clientTweaks);
+    applyMaterialYouTheme(clientTweaks.materialAccentHex);
+  }, [clientTweaks]);
+
   // Fetch real live games from Roblox network
   const loadLiveGames = async (filterId: string = 'top-playing-now') => {
     setIsLiveLoading(true);
@@ -249,6 +264,14 @@ export default function App() {
   useEffect(() => {
     loadLiveGames('top-playing-now');
     refreshApiStatus();
+
+    lookupPlaceId(PROMOTED_GAME_PLACE_ID)
+      .then((livePromoted) => {
+        setPromotedGame({ ...livePromoted, isPromoted: true, isFavorite: true });
+      })
+      .catch(() => {
+        // Keep baseline fallback promoted game
+      });
 
     fetchMoonOAuthStatus().then((status) => {
       if (status?.keys) {
@@ -513,7 +536,7 @@ export default function App() {
   };
 
   return (
-    <div className={`min-h-screen ${isDarkMode ? 'dark bg-[#202124] text-neutral-100' : 'bg-[#f8f9fa] text-neutral-900'} flex flex-col font-sans transition-colors selection:bg-[#1a73e8] selection:text-white`}>
+    <div className={`min-h-screen ${isDarkMode ? 'dark bg-[#202124] text-neutral-100' : 'bg-[#f8f9fa] text-neutral-900'} flex flex-col font-sans transition-colors selection:bg-[var(--moon-accent)] selection:text-white`}>
       {/* Non-intrusive Offline Banner when disconnected */}
       <OfflineIndicator />
 
@@ -532,6 +555,11 @@ export default function App() {
         apiStatus={apiStatus}
         onOpenConnectionModal={() => setIsConnectionModalOpen(true)}
         onOpenInstallModal={() => setIsInstallModalOpen(true)}
+        onOpenTweaks={() => {
+          setActiveTab('tweaks');
+          setSearchQuery('');
+        }}
+        tweaksActive={activeTab === 'tweaks'}
       />
 
       {/* Main Container: Sidebar + Viewport */}
@@ -560,6 +588,12 @@ export default function App() {
                 ...g,
                 isBookmarked: bookmarkedGames.some((b) => b.placeId === g.placeId),
               }))}
+              promotedGame={{
+                ...promotedGame,
+                isPromoted: true,
+                isBookmarked: bookmarkedGames.some((b) => b.placeId === promotedGame.placeId),
+              }}
+              enableAjarIntegration={clientTweaks.enableAjarIntegration}
               bookmarkedPlaceIds={bookmarkedGames.map((b) => b.placeId)}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
@@ -587,10 +621,13 @@ export default function App() {
                   isBookmarked: bookmarkedGames.some((b) => b.placeId === base.placeId),
                 };
               })()}
+              currentAccount={currentAccount}
               onBack={() => setActiveTab('discover')}
               onToggleFavorite={handleToggleFavorite}
               onToggleBookmark={handleToggleBookmark}
               onLaunchWithModal={handleLaunchGame}
+              clientTweaks={clientTweaks}
+              onOpenTweaks={() => setActiveTab('tweaks')}
             />
           )}
 
@@ -601,6 +638,17 @@ export default function App() {
               onSelectGame={setSelectedServerGame}
               onJoinServerInstance={handleJoinServerInstance}
               onJoinCustomJobId={handleJoinCustomJobId}
+            />
+          )}
+
+          {activeTab === 'tweaks' && (
+            <ClientTweaksView
+              tweaks={clientTweaks}
+              onUpdateTweaks={setClientTweaks}
+              isDarkMode={isDarkMode}
+              onToggleDarkMode={() => setIsDarkMode((d) => !d)}
+              games={games}
+              onNotify={showToast}
             />
           )}
 
@@ -617,6 +665,7 @@ export default function App() {
               isOAuthPending={isOAuthPending}
               onSignInWithRobloxOAuth={handleStartRobloxOAuth}
               onSignOutRobloxOAuth={handleSignOutRobloxOAuth}
+              onOpenGameInApp={handleOpenGameInApp}
               oauthKeys={oauthKeys}
               isRotatingKeys={isRotatingKeys}
               onRotateOAuthKeys={handleRotateOAuthKeys}
@@ -628,7 +677,7 @@ export default function App() {
       {/* Floating Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 px-4 py-2.5 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-semibold rounded-2xl shadow-xl flex items-center gap-2 border border-neutral-700 dark:border-neutral-200 animate-in fade-in slide-in-from-bottom-2">
-          <div className="w-2 h-2 rounded-full bg-[#1a73e8]" />
+          <div className="w-2 h-2 rounded-full bg-[var(--moon-accent)]" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -692,7 +741,7 @@ export default function App() {
                 onChange={(e) => setDirectPlaceIdInput(e.target.value)}
                 autoFocus
                 disabled={isResolvingDirectPlace}
-                className="w-full h-10 px-3.5 text-xs bg-neutral-100 dark:bg-[#303134] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[#1a73e8]"
+                className="w-full h-10 px-3.5 text-xs bg-neutral-100 dark:bg-[#303134] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[var(--moon-accent)]"
               />
 
               {directPlaceError && (
@@ -712,7 +761,7 @@ export default function App() {
                 <button
                   type="submit"
                   disabled={isResolvingDirectPlace || !directPlaceIdInput.trim()}
-                  className="px-4 py-2 text-xs font-semibold bg-[#1a73e8] hover:bg-[#1557b0] disabled:bg-neutral-400 text-white rounded-xl transition-colors flex items-center gap-1.5"
+                  className="px-4 py-2 text-xs font-semibold bg-[var(--moon-accent)] hover:bg-[var(--moon-accent-hover)] disabled:bg-neutral-400 text-white rounded-xl transition-colors flex items-center gap-1.5"
                 >
                   {isResolvingDirectPlace ? (
                     <>

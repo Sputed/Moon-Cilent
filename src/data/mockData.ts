@@ -1,6 +1,28 @@
 import { RobloxGame, RobloxAccount, ServerInstance } from '../types/launcher';
 
+export const PROMOTED_GAME_PLACE_ID = '120146302941738';
+
 export const INITIAL_GAMES: RobloxGame[] = [
+  {
+    id: 'place-120146302941738',
+    universeId: 10773774128,
+    placeId: '120146302941738',
+    name: "[Series Started FK1 ] Kaze's Car Test",
+    creator: 'coolmantytuif',
+    category: 'Sports & Racing',
+    rating: 100,
+    activePlayers: 0,
+    totalVisits: '1',
+    thumbnail: 'https://tr.rbxcdn.com/180DAY-1e909369d3c3c21b3e15afd68e6c5d23/512/512/Image/Png/noFilter',
+    iconUrl: 'https://tr.rbxcdn.com/180DAY-1e909369d3c3c21b3e15afd68e6c5d23/512/512/Image/Png/noFilter',
+    bannerImage: 'https://tr.rbxcdn.com/180DAY-980ef4b4b4639b6cfe29a484e537e847/768/432/GameMediaItem7/Png/noFilter',
+    description:
+      "Welcome to Kaze's Car Test. High-speed track testing with custom car physics and F1 cars (2010, 2013, 2019, 2021) across Avus Ring, Las Vegas Strip Circuit, Autodromo Hermanos Rodriguez, Monza, and Albert Park.",
+    lastUpdated: '12/8/2026',
+    maxServerSize: 22,
+    isFavorite: true,
+    isPromoted: true,
+  },
   {
     id: 'game-1',
     placeId: '2753915549',

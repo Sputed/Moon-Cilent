@@ -36,7 +36,7 @@ export const MoonLogo: React.FC<MoonLogoProps> = ({
   if (withTile) {
     return (
       <div
-        className={`flex items-center justify-center rounded-xl bg-gradient-to-br from-[#0f172a] via-[#1e293b] to-[#1a73e8] text-white border border-neutral-700/60 shadow-sm ${className}`}
+        className={`flex items-center justify-center rounded-xl bg-gradient-to-br from-[#0f172a] via-[#1e293b] to-[var(--moon-accent)] text-white border border-neutral-700/60 shadow-sm ${className}`}
       >
         {icon}
       </div>

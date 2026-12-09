@@ -265,6 +265,71 @@ async function fetchAllExploreGames(): Promise<any[]> {
   return hydrated;
 }
 
+const PROMOTED_PLACE_ID = '120146302941738';
+
+async function fetchPromotedGame(placeId: string = PROMOTED_PLACE_ID): Promise<any | null> {
+  const cacheKey = `promoted_game_${placeId}`;
+  const cached = getCached(cacheKey);
+  if (cached) return cached;
+
+  try {
+    const univRes = await fetch(`https://apis.roblox.com/universes/v1/places/${placeId}/universe`, {
+      headers: ROBLOX_HEADERS,
+    });
+    if (!univRes.ok) return null;
+    const univData = (await univRes.json()) as { universeId?: number };
+    const universeId = univData.universeId;
+    if (!universeId) return null;
+
+    const [gameRes, votesRes, iconMap, thumbRes] = await Promise.all([
+      fetch(`https://games.roblox.com/v1/games?universeIds=${universeId}`, { headers: ROBLOX_HEADERS }).then((r) => r.json()),
+      fetch(`https://games.roblox.com/v1/games/${universeId}/votes`, { headers: ROBLOX_HEADERS }).then((r) => r.json()),
+      fetchGameIcons([universeId]),
+      fetch(
+        `https://thumbnails.roblox.com/v1/games/multiget/thumbnails?universeIds=${universeId}&countPerUniverse=1&defaults=true&size=768x432&format=Png&isCircular=false`,
+        { headers: ROBLOX_HEADERS }
+      )
+        .then((r) => r.json())
+        .catch(() => null),
+    ]);
+
+    const gameData = (gameRes as any)?.data?.[0];
+    if (!gameData) return null;
+
+    const up = (votesRes as any)?.upVotes || 0;
+    const down = (votesRes as any)?.downVotes || 0;
+    const totalVotes = up + down;
+    const rating = totalVotes > 0 ? Math.round((up / totalVotes) * 100) : 100;
+    const iconUrl = iconMap[universeId] || '';
+    const bannerImage = (thumbRes as any)?.data?.[0]?.thumbnails?.[0]?.imageUrl || iconUrl;
+
+    const promoted = {
+      id: `place-${placeId}`,
+      universeId,
+      placeId: String(placeId),
+      name: gameData.name,
+      creator: gameData.creator?.name || 'Roblox Creator',
+      category: gameData.genre_l1 || gameData.genre || 'Sports & Racing',
+      rating,
+      activePlayers: gameData.playing || 0,
+      totalVisits: formatVisits(gameData.visits),
+      thumbnail: iconUrl,
+      iconUrl,
+      bannerImage,
+      description: gameData.description || '',
+      lastUpdated: gameData.updated ? new Date(gameData.updated).toLocaleDateString() : 'Live',
+      maxServerSize: gameData.maxPlayers || 22,
+      isFavorite: true,
+      isPromoted: true,
+    };
+
+    setCached(cacheKey, promoted, 120);
+    return promoted;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * GET /api/roblox/games/live
  * Fetches real live Roblox games from explore sorts or genre filters
@@ -319,11 +384,15 @@ app.get('/api/roblox/games/live', async (req: Request, res: Response) => {
       return res.json(result);
     }
 
-    // Fetch official explore sort
+    // Fetch official explore sort + promoted experience
     const validSorts = ['top-playing-now', 'top-trending', 'up-and-coming', 'fun-with-friends', 'top-revisited'];
     const targetSort = validSorts.includes(sort) ? sort : 'top-playing-now';
     const exploreUrl = `https://apis.roblox.com/explore-api/v1/get-sort-content?sessionId=${sid}&sortId=${encodeURIComponent(targetSort)}`;
-    const response = await fetch(exploreUrl, { headers: ROBLOX_HEADERS });
+    const [response, promotedGame] = await Promise.all([
+      fetch(exploreUrl, { headers: ROBLOX_HEADERS }),
+      targetSort === 'top-playing-now' ? fetchPromotedGame() : Promise.resolve(null),
+    ]);
+
     let rawGames: any[] = [];
     if (response.ok) {
       const json = (await response.json()) as { games?: any[] };
@@ -336,7 +405,13 @@ app.get('/api/roblox/games/live', async (req: Request, res: Response) => {
       fetchGameDetailsMap(universeIds),
     ]);
 
-    const transformedGames = transformRawGames(rawGames, iconsMap, detailsMap, 'rbx', 'All');
+    let transformedGames = transformRawGames(rawGames, iconsMap, detailsMap, 'rbx', 'All');
+    if (promotedGame) {
+      transformedGames = [
+        promotedGame,
+        ...transformedGames.filter((g) => g.placeId !== promotedGame.placeId),
+      ];
+    }
     setCached(cacheKey, transformedGames, 60);
     res.json(transformedGames);
   } catch (err: any) {
@@ -639,12 +714,130 @@ app.get('/api/roblox/games/place/:placeId', async (req: Request, res: Response) 
 });
 
 /**
+ * SSRF-safe helper validating official Roblox CDN / image hosts
+ */
+function isAllowedRobloxCdnUrl(rawUrl: string): URL | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password || parsed.port) return null;
+    const host = parsed.hostname.toLowerCase();
+    // Block IP literals or local/private hosts
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':') || host === 'localhost') {
+      return null;
+    }
+    const allowed =
+      host === 'rbxcdn.com' ||
+      host.endsWith('.rbxcdn.com') ||
+      host === 'roblox.com' ||
+      host.endsWith('.roblox.com');
+    return allowed ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * GET /api/roblox/proxy/image?url=...
+ * Cors-enabled SSRF-safe proxy for official Roblox CDN icons, banners, screenshots, and badges
+ * so WebGPU 3D textures render real Roblox game assets cleanly.
+ */
+app.get('/api/roblox/proxy/image', async (req: Request, res: Response) => {
+  const rawUrl = String(req.query.url || '').trim();
+  const parsed = isAllowedRobloxCdnUrl(rawUrl);
+  if (!parsed) {
+    return res.status(400).json({ error: 'Only official https://*.rbxcdn.com or *.roblox.com image URLs are allowed.' });
+  }
+
+  const cacheKey = `rbx_img_${parsed.toString()}`;
+  const cached = getCached(cacheKey) as { buf: Buffer; type: string } | null;
+  if (cached) {
+    res.setHeader('Content-Type', cached.type);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    return res.send(cached.buf);
+  }
+
+  try {
+    const upstream = await fetch(parsed.toString(), {
+      headers: {
+        Accept: 'image/png,image/jpeg,image/webp,*/*;q=0.8',
+        'User-Agent': 'MoonClient-Windows/1.0',
+      },
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!upstream.ok) {
+      return res.status(upstream.status).json({ error: 'Failed to fetch Roblox asset image' });
+    }
+
+    const contentType = upstream.headers.get('content-type') || '';
+    if (!contentType.startsWith('image/')) {
+      return res.status(415).json({ error: 'Upstream response is not an image' });
+    }
+
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    if (buf.length > 6 * 1024 * 1024) {
+      return res.status(413).json({ error: 'Image asset exceeds 6MB limit' });
+    }
+
+    setCached(cacheKey, { buf, type: contentType }, 900);
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    return res.send(buf);
+  } catch (err: any) {
+    return res.status(502).json({ error: err?.message || 'Image proxy error' });
+  }
+});
+
+/**
+ * GET /api/roblox/games/:placeId/launcher.bat
+ * Generates a direct Windows batch launcher invoking the official roblox:// client URI
+ */
+app.get('/api/roblox/games/:placeId/launcher.bat', (req: Request, res: Response) => {
+  const placeId = String(req.params.placeId || '').trim();
+  const jobId = String(req.query.jobId || '').trim();
+
+  if (!/^\d+$/.test(placeId)) {
+    return res.status(400).json({ error: 'Invalid numeric Place ID' });
+  }
+  if (jobId && !/^[a-zA-Z0-9-]+$/.test(jobId)) {
+    return res.status(400).json({ error: 'Invalid Server Job ID' });
+  }
+
+  const deepLink = jobId
+    ? `roblox://experiences/start?placeId=${placeId}&gameInstanceId=${jobId}`
+    : `roblox://experiences/start?placeId=${placeId}`;
+
+  const batContent = [
+    '@echo off',
+    `title Launching Roblox Place #${placeId}`,
+    `echo Connecting to official Roblox Client (Place #${placeId})...`,
+    `start "" "${deepLink}"`,
+    'exit',
+    '',
+  ].join('\r\n');
+
+  res.setHeader('Content-Type', 'application/octet-stream');
+  res.setHeader('Content-Disposition', `attachment; filename="Play_Roblox_${placeId}.bat"`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  return res.send(batContent);
+});
+
+/**
  * GET /api/roblox/games/experience/:placeId
- * Fetches full in-app experience data: icon, banner, connected preview videos, screenshots, votes, badges, and live public servers
+ * Fetches full in-app experience data: icon, banner, connected preview videos, screenshots,
+ * votes, badges, game passes, creator icon, and live public servers with real active player avatars.
  */
 app.get('/api/roblox/games/experience/:placeId', async (req: Request, res: Response) => {
-  const { placeId } = req.params;
-  const cacheKey = `experience_full_v2_${placeId}`;
+  const placeId = String(req.params.placeId || '').trim();
+  if (!/^\d+$/.test(placeId)) {
+    return res.status(400).json({ error: 'Invalid numeric Roblox Place ID' });
+  }
+
+  const cacheKey = `experience_full_v4_${placeId}`;
   const cached = getCached(cacheKey);
   if (cached) return res.json(cached);
 
@@ -657,14 +850,15 @@ app.get('/api/roblox/games/experience/:placeId', async (req: Request, res: Respo
     const universeId = univData.universeId;
     if (!universeId) return res.status(404).json({ error: 'Universe not found' });
 
-    const [gameRes, votesRes, iconMap, mediaRes, mediaV2Res, badgesRes, serversRes] = await Promise.all([
+    const [gameRes, votesRes, iconMap, mediaRes, mediaV2Res, badgesRes, serversRes, passesRes] = await Promise.all([
       fetch(`https://games.roblox.com/v1/games?universeIds=${universeId}`, { headers: ROBLOX_HEADERS }).then((r) => r.json()).catch(() => null),
       fetch(`https://games.roblox.com/v1/games/${universeId}/votes`, { headers: ROBLOX_HEADERS }).then((r) => r.json()).catch(() => null),
       fetchGameIcons([universeId]),
       fetch(`https://thumbnails.roblox.com/v1/games/multiget/thumbnails?universeIds=${universeId}&countPerUniverse=8&defaults=true&size=768x432&format=Png&isCircular=false`, { headers: ROBLOX_HEADERS }).then((r) => r.json()).catch(() => null),
       fetch(`https://games.roblox.com/v2/games/${universeId}/media`, { headers: ROBLOX_HEADERS }).then((r) => r.json()).catch(() => null),
-      fetch(`https://badges.roblox.com/v1/universes/${universeId}/badges?limit=12&sortOrder=Asc`, { headers: ROBLOX_HEADERS }).then((r) => r.json()).catch(() => null),
-      fetch(`https://games.roblox.com/v1/games/${placeId}/servers/Public?limit=12`, { headers: ROBLOX_HEADERS }).then((r) => r.json()).catch(() => null),
+      fetch(`https://badges.roblox.com/v1/universes/${universeId}/badges?limit=10&sortOrder=Asc`, { headers: ROBLOX_HEADERS }).then((r) => r.json()).catch(() => null),
+      fetch(`https://games.roblox.com/v1/games/${placeId}/servers/Public?limit=10`, { headers: ROBLOX_HEADERS }).then((r) => r.json()).catch(() => null),
+      fetch(`https://apis.roblox.com/game-passes/v1/universes/${universeId}/game-passes?passView=Full&pageSize=12`, { headers: ROBLOX_HEADERS }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]);
 
     const gameData = (gameRes as any)?.data?.[0];
@@ -685,6 +879,20 @@ app.get('/api/roblox/games/experience/:placeId', async (req: Request, res: Respo
 
     const iconUrl = iconMap[universeId] || '';
     const bannerUrl = screenshots[0] || iconUrl;
+
+    // Fetch creator thumbnail (Group or User)
+    let creatorIconUrl = '';
+    const creatorId = Number(gameData.creator?.id || 0);
+    const creatorType = String(gameData.creator?.type || '');
+    if (creatorId > 0) {
+      if (creatorType === 'Group') {
+        const gIcons = await fetchGroupIcons([creatorId]);
+        creatorIconUrl = gIcons[creatorId] || '';
+      } else if (creatorType === 'User') {
+        const uIcons = await fetchUserHeadshots([creatorId]);
+        creatorIconUrl = uIcons[creatorId] || '';
+      }
+    }
 
     // Extract connected GamePreviewVideo or YouTubeVideo entries from games.roblox.com/v2/games/{universeId}/media
     const rawMediaV2: any[] = (mediaV2Res as any)?.data || [];
@@ -733,7 +941,8 @@ app.get('/api/roblox/games/experience/:placeId', async (req: Request, res: Respo
     if (badgeIds.length > 0) {
       try {
         const badgeIconRes = await fetch(
-          `https://thumbnails.roblox.com/v1/badges/icons?badgeIds=${badgeIds.slice(0, 20).join(',')}&size=150x150&format=Png`
+          `https://thumbnails.roblox.com/v1/badges/icons?badgeIds=${badgeIds.slice(0, 20).join(',')}&size=150x150&format=Png`,
+          { headers: ROBLOX_HEADERS }
         ).then((r) => r.json());
         if ((badgeIconRes as any)?.data) {
           (badgeIconRes as any).data.forEach((item: any) => {
@@ -757,6 +966,50 @@ app.get('/api/roblox/games/experience/:placeId', async (req: Request, res: Respo
       awardedCount: b.statistics?.awardedCount ?? 0,
     }));
 
+    // Hydrate real Game Passes for this experience
+    const rawPasses: any[] = (passesRes as any)?.gamePasses || (passesRes as any)?.data || [];
+    const passIds = rawPasses.map((p) => Number(p.id)).filter(Boolean);
+    const passImageAssetIds = rawPasses.map((p) => Number(p.displayIconImageAssetId)).filter(Boolean);
+    const passIcons: Record<number, string> = {};
+    if (passIds.length > 0 || passImageAssetIds.length > 0) {
+      try {
+        const [passThumbRes, assetThumbMap] = await Promise.all([
+          passIds.length > 0
+            ? fetch(
+                `https://thumbnails.roblox.com/v1/game-passes?gamePassIds=${passIds.slice(0, 20).join(',')}&size=150x150&format=Png`,
+                { headers: ROBLOX_HEADERS }
+              )
+                .then((r) => (r.ok ? r.json() : null))
+                .catch(() => null)
+            : Promise.resolve(null),
+          passImageAssetIds.length > 0 ? fetchAssetIcons(passImageAssetIds) : Promise.resolve({} as Record<number, string>),
+        ]);
+        for (const item of (passThumbRes as any)?.data || []) {
+          if (item?.targetId && item?.imageUrl) {
+            passIcons[Number(item.targetId)] = item.imageUrl;
+          }
+        }
+        rawPasses.forEach((p) => {
+          const pid = Number(p.id);
+          const aid = Number(p.displayIconImageAssetId);
+          if (!passIcons[pid] && aid && assetThumbMap[aid]) {
+            passIcons[pid] = assetThumbMap[aid];
+          }
+        });
+      } catch {
+        // Ignore game-pass icon failure
+      }
+    }
+
+    const gamePasses = rawPasses.map((p) => ({
+      id: Number(p.id),
+      name: p.name || 'Game Pass',
+      displayName: p.displayName || p.name || 'Game Pass',
+      price: typeof p.price === 'number' ? p.price : null,
+      iconUrl: passIcons[Number(p.id)] || '',
+      isForSale: Boolean(p.isForSale ?? p.price !== null),
+    }));
+
     const regions = [
       { name: 'US East (Virginia)', code: 'US' },
       { name: 'US West (California)', code: 'US' },
@@ -764,8 +1017,50 @@ app.get('/api/roblox/games/experience/:placeId', async (req: Request, res: Respo
       { name: 'Asia (Tokyo)', code: 'JP' },
     ];
     const rawServers: any[] = (serversRes as any)?.data || [];
+
+    // Resolve live player headshot avatars inside active public servers using playerTokens
+    const tokenBatchRequests: { requestId: string; token: string; type: string; size: string; format: string; isCircular: boolean }[] = [];
+    rawServers.forEach((s) => {
+      const tokens: string[] = Array.isArray(s.playerTokens) ? s.playerTokens.slice(0, 5) : [];
+      tokens.forEach((token) => {
+        if (tokenBatchRequests.length < 40) {
+          tokenBatchRequests.push({
+            requestId: token,
+            token,
+            type: 'AvatarHeadShot',
+            size: '150x150',
+            format: 'Png',
+            isCircular: false,
+          });
+        }
+      });
+    });
+
+    const tokenAvatarMap: Record<string, string> = {};
+    if (tokenBatchRequests.length > 0) {
+      try {
+        const batchRes = await fetch('https://thumbnails.roblox.com/v1/batch', {
+          method: 'POST',
+          headers: { ...ROBLOX_HEADERS, 'Content-Type': 'application/json' },
+          body: JSON.stringify(tokenBatchRequests),
+        });
+        if (batchRes.ok) {
+          const batchJson = (await batchRes.json()) as { data?: { requestId?: string; imageUrl?: string }[] };
+          for (const entry of batchJson.data || []) {
+            if (entry.requestId && entry.imageUrl) {
+              tokenAvatarMap[entry.requestId] = entry.imageUrl;
+            }
+          }
+        }
+      } catch {
+        // Ignore player avatar batch failures cleanly
+      }
+    }
+
     const servers = rawServers.map((s, idx) => {
       const region = regions[idx % regions.length];
+      const tokens: string[] = Array.isArray(s.playerTokens) ? s.playerTokens.slice(0, 5) : [];
+      const playerAvatars = tokens.map((t) => tokenAvatarMap[t]).filter(Boolean);
       return {
         jobId: s.id,
         region: region.name,
@@ -774,6 +1069,7 @@ app.get('/api/roblox/games/experience/:placeId', async (req: Request, res: Respo
         players: s.playing || 0,
         maxPlayers: s.maxPlayers || gameData.maxPlayers || 30,
         fps: Math.round(s.fps || 60),
+        playerAvatars,
       };
     });
 
@@ -801,6 +1097,9 @@ app.get('/api/roblox/games/experience/:placeId', async (req: Request, res: Respo
       game,
       iconUrl,
       bannerUrl,
+      creatorIconUrl,
+      creatorType,
+      creatorId: creatorId || undefined,
       screenshots,
       videos,
       upVotes,
@@ -808,6 +1107,7 @@ app.get('/api/roblox/games/experience/:placeId', async (req: Request, res: Respo
       favoritedCount: gameData.favoritedCount || 0,
       createdDate: gameData.created ? new Date(gameData.created).toLocaleDateString() : 'Roblox Archive',
       badges,
+      gamePasses,
       servers,
     };
 
@@ -962,24 +1262,51 @@ app.get('/api/roblox/games/:placeId/servers', async (req: Request, res: Response
  * Fetches real Roblox account details across users, thumbnails, friends, presence, avatar, groups, and inventory APIs
  */
 app.get('/api/roblox/users/full', async (req: Request, res: Response) => {
-  const username = (req.query.username as string || '').trim();
-  if (!username) return res.status(400).json({ error: 'Username is required' });
+  const rawInput = ((req.query.username as string) || '').trim();
+  if (!rawInput) return res.status(400).json({ error: 'Username or Roblox.com profile URL is required' });
 
-  const cacheKey = `user_full_v2_${username.toLowerCase()}`;
+  const urlUserIdMatch = rawInput.match(/roblox\.com\/users\/(\d+)/i);
+  const directUserIdMatch = rawInput.match(/^(\d+)$/);
+  const resolvedIdInput = urlUserIdMatch?.[1] || directUserIdMatch?.[1] || '';
+
+  const cacheKey = `user_full_v3_${rawInput.toLowerCase()}`;
   const cached = getCached(cacheKey);
   if (cached) return res.json(cached);
 
   try {
-    const userLookupRes = await fetch('https://users.roblox.com/v1/usernames/users', {
-      method: 'POST',
-      headers: { ...ROBLOX_HEADERS, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }),
-    });
+    let basicUser: { id: number; name: string; displayName: string; hasVerifiedBadge?: boolean } | null = null;
 
-    if (!userLookupRes.ok) return res.status(502).json({ error: 'Roblox user lookup failed' });
-    const userLookupData = (await userLookupRes.json()) as { data?: any[] };
-    const basicUser = userLookupData.data?.[0];
-    if (!basicUser) return res.status(404).json({ error: `Roblox user "${username}" not found` });
+    if (resolvedIdInput) {
+      const idRes = await fetch(`https://users.roblox.com/v1/users/${encodeURIComponent(resolvedIdInput)}`, {
+        headers: ROBLOX_HEADERS,
+      });
+      if (idRes.ok) {
+        const u = (await idRes.json()) as any;
+        if (u?.id) {
+          basicUser = {
+            id: u.id,
+            name: u.name,
+            displayName: u.displayName || u.name,
+            hasVerifiedBadge: !!u.hasVerifiedBadge,
+          };
+        }
+      }
+      if (!basicUser) {
+        return res.status(404).json({ error: `Roblox user #${resolvedIdInput} not found on roblox.com` });
+      }
+    } else {
+      const cleanUsername = rawInput.replace(/^@+/, '');
+      const userLookupRes = await fetch('https://users.roblox.com/v1/usernames/users', {
+        method: 'POST',
+        headers: { ...ROBLOX_HEADERS, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usernames: [cleanUsername], excludeBannedUsers: true }),
+      });
+
+      if (!userLookupRes.ok) return res.status(502).json({ error: 'Roblox user lookup failed' });
+      const userLookupData = (await userLookupRes.json()) as { data?: any[] };
+      basicUser = userLookupData.data?.[0] || null;
+      if (!basicUser) return res.status(404).json({ error: `Roblox user "${cleanUsername}" not found` });
+    }
 
     const userId = basicUser.id;
 
@@ -1145,6 +1472,8 @@ app.get('/api/roblox/status', async (_req: Request, res: Response) => {
   try {
     const sid = crypto.randomUUID();
     const services = await Promise.all([
+      checkService('Official Roblox Website', 'www.roblox.com', 'https://www.roblox.com/'),
+      checkService('Roblox Creator & OAuth Portal', 'create.roblox.com', 'https://create.roblox.com/'),
       checkService('Explore & Discovery API', 'apis.roblox.com', `https://apis.roblox.com/explore-api/v1/get-sorts?sessionId=${sid}`),
       checkService('Games & Live Servers API', 'games.roblox.com', 'https://games.roblox.com/v1/games/189707/servers/Public?limit=10'),
       checkService('User Accounts & Profiles API', 'users.roblox.com', 'https://users.roblox.com/v1/users/1'),
@@ -1297,6 +1626,180 @@ app.get('/api/roblox/cloud/users/:userId', async (req: Request, res: Response) =
     res.status(cloudRes.status).json(body);
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Open Cloud proxy error' });
+  }
+});
+
+/**
+ * GET /api/roblox/users/:userId/experiences
+ * Fetches public created & favorited Roblox.com experiences for any connected user ID
+ */
+app.get('/api/roblox/users/:userId/experiences', async (req: Request, res: Response) => {
+  const userId = String(req.params.userId || '').trim();
+  if (!/^\d+$/.test(userId)) {
+    return res.json({ created: [], favorites: [] });
+  }
+
+  const cacheKey = `user_experiences_${userId}`;
+  const cached = getCached(cacheKey);
+  if (cached) return res.json(cached);
+
+  try {
+    const [createdRes, favRes] = await Promise.all([
+      fetch(`https://games.roblox.com/v2/users/${userId}/games?limit=10`, { headers: ROBLOX_HEADERS })
+        .then((r) => (r.ok ? r.json() : { data: [] }))
+        .catch(() => ({ data: [] })),
+      fetch(`https://games.roblox.com/v2/users/${userId}/favorite/games?limit=10`, { headers: ROBLOX_HEADERS })
+        .then((r) => (r.ok ? r.json() : { data: [] }))
+        .catch(() => ({ data: [] })),
+    ]);
+
+    const rawCreated = Array.isArray((createdRes as any)?.data) ? (createdRes as any).data : [];
+    const rawFavs = Array.isArray((favRes as any)?.data) ? (favRes as any).data : [];
+
+    const allUniverses = Array.from(
+      new Set(
+        [...rawCreated, ...rawFavs]
+          .map((g: any) => Number(g?.id || 0))
+          .filter((id) => id > 0)
+      )
+    );
+
+    const iconMap = new Map<number, string>();
+    const detailsMap = new Map<number, any>();
+
+    if (allUniverses.length > 0) {
+      const uidsParam = allUniverses.slice(0, 20).join(',');
+      const [iconsRes, gameDetailsRes] = await Promise.all([
+        fetch(`https://thumbnails.roblox.com/v1/games/icons?universeIds=${uidsParam}&size=256x256&format=Png&isCircular=false`, {
+          headers: ROBLOX_HEADERS,
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch(`https://games.roblox.com/v1/games?universeIds=${uidsParam}`, {
+          headers: ROBLOX_HEADERS,
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
+
+      for (const item of (iconsRes as any)?.data || []) {
+        if (item?.targetId && item?.imageUrl) iconMap.set(Number(item.targetId), item.imageUrl);
+      }
+      for (const item of (gameDetailsRes as any)?.data || []) {
+        if (item?.id) detailsMap.set(Number(item.id), item);
+      }
+    }
+
+    const mapItem = (g: any) => {
+      const uid = Number(g.id || 0);
+      const d = detailsMap.get(uid);
+      const placeId = String(g.rootPlace?.id || d?.rootPlaceId || uid);
+      const iconUrl = iconMap.get(uid) || '';
+      const visitsNum = Number(g.placeVisits || d?.visits || 0);
+      return {
+        id: `rbx-${placeId}`,
+        placeId,
+        universeId: uid,
+        name: d?.name || g.name || `Experience #${placeId}`,
+        creator: d?.creator?.name || g.creator?.name || 'Roblox Creator',
+        category: d?.genre || 'All Genres',
+        rating: 92,
+        activePlayers: Number(d?.playing || 0),
+        totalVisits:
+          visitsNum >= 1e9
+            ? `${(visitsNum / 1e9).toFixed(1)}B+`
+            : visitsNum >= 1e6
+            ? `${(visitsNum / 1e6).toFixed(1)}M+`
+            : visitsNum >= 1e3
+            ? `${(visitsNum / 1e3).toFixed(1)}K+`
+            : String(visitsNum),
+        thumbnail: iconUrl,
+        iconUrl,
+        description: d?.description || g.description || '',
+        lastUpdated: g.updated ? new Date(g.updated).toLocaleDateString() : 'Live',
+        maxServerSize: Number(d?.maxPlayers || 30),
+      };
+    };
+
+    const payload = {
+      created: rawCreated.slice(0, 8).map(mapItem),
+      favorites: rawFavs.slice(0, 8).map(mapItem),
+    };
+    setCached(cacheKey, payload, 120);
+    return res.json(payload);
+  } catch (err: any) {
+    return res.status(500).json({ created: [], favorites: [], error: err.message });
+  }
+});
+
+/**
+ * GET /api/integrations/ajar
+ * Fetches live repository metadata and latest release package from https://github.com/bzzimmy/ajar
+ */
+app.get('/api/integrations/ajar', async (_req: Request, res: Response) => {
+  const cacheKey = 'integration_ajar_repo_v1';
+  const cached = getCached(cacheKey);
+  if (cached) return res.json(cached);
+
+  const fallbackPayload = {
+    name: 'bzzimmy/ajar',
+    repoUrl: 'https://github.com/bzzimmy/ajar',
+    releasesUrl: 'https://github.com/bzzimmy/ajar/releases/latest',
+    version: 'Latest',
+    zipUrl: 'https://github.com/bzzimmy/ajar/releases/latest',
+    stars: 0,
+    description: 'Open-source Chromium extension to play public Roblox games directly inside Chrome via Roblox Web Play.',
+    updatedAt: 'GitHub',
+  };
+
+  try {
+    const ghHeaders = {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'MoonClient-RobloxLauncher/1.0',
+    };
+    const [repoRes, relRes] = await Promise.all([
+      fetch('https://api.github.com/repos/bzzimmy/ajar', {
+        headers: ghHeaders,
+        signal: AbortSignal.timeout(5000),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch('https://api.github.com/repos/bzzimmy/ajar/releases/latest', {
+        headers: ghHeaders,
+        signal: AbortSignal.timeout(5000),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]);
+
+    const repoData = repoRes as any;
+    const relData = relRes as any;
+    const zipAsset = Array.isArray(relData?.assets)
+      ? relData.assets.find((a: any) => String(a?.name || '').toLowerCase().endsWith('.zip'))
+      : null;
+
+    const payload = {
+      name: repoData?.full_name || 'bzzimmy/ajar',
+      repoUrl: repoData?.html_url || 'https://github.com/bzzimmy/ajar',
+      releasesUrl: relData?.html_url || 'https://github.com/bzzimmy/ajar/releases/latest',
+      version: relData?.tag_name || relData?.name || 'Latest',
+      zipUrl:
+        zipAsset?.browser_download_url ||
+        relData?.zipball_url ||
+        'https://github.com/bzzimmy/ajar/archive/refs/heads/main.zip',
+      stars: Number(repoData?.stargazers_count || 0),
+      description:
+        repoData?.description ||
+        'Play public Roblox games directly in Chrome & Chromium browsers using Roblox Web Play.',
+      updatedAt: repoData?.pushed_at
+        ? new Date(repoData.pushed_at).toLocaleDateString()
+        : 'Active on GitHub',
+    };
+
+    setCached(cacheKey, payload, 900);
+    return res.json(payload);
+  } catch {
+    return res.json(fallbackPayload);
   }
 });
 

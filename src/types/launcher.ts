@@ -17,6 +17,7 @@ export interface RobloxGame {
   maxServerSize: number;
   isFavorite?: boolean;
   isBookmarked?: boolean;
+  isPromoted?: boolean;
   ageRating?: string;
 }
 
@@ -51,6 +52,16 @@ export interface ServerInstance {
   players: number;
   maxPlayers: number;
   fps: number;
+  playerAvatars?: string[];
+}
+
+export interface RobloxGamePass {
+  id: number;
+  name: string;
+  displayName: string;
+  price: number | null;
+  iconUrl: string;
+  isForSale: boolean;
 }
 
 export interface RobloxUserSearchResult {
@@ -131,6 +142,9 @@ export interface RobloxExperienceDetails {
   game: RobloxGame;
   iconUrl: string;
   bannerUrl: string;
+  creatorIconUrl?: string;
+  creatorType?: string;
+  creatorId?: number;
   screenshots: string[];
   videos: RobloxExperienceVideo[];
   upVotes: number;
@@ -138,6 +152,7 @@ export interface RobloxExperienceDetails {
   favoritedCount: number;
   createdDate: string;
   badges: RobloxBadge[];
+  gamePasses?: RobloxGamePass[];
   servers: ServerInstance[];
 }
 

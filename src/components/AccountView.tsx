@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   User,
   Calendar,
@@ -17,9 +17,16 @@ import {
   AlertCircle,
   KeyRound,
   RotateCw,
+  Play,
+  Gamepad2,
 } from 'lucide-react';
-import { RobloxAccount } from '../types/launcher';
-import { fetchFullRobloxAccount, RobloxOAuthSessionResponse, MoonOAuthKeysInfo } from '../utils/robloxApi';
+import { RobloxAccount, RobloxGame } from '../types/launcher';
+import {
+  fetchFullRobloxAccount,
+  fetchUserRobloxExperiences,
+  RobloxOAuthSessionResponse,
+  MoonOAuthKeysInfo,
+} from '../utils/robloxApi';
 import { OAuthSetupNotice } from './AccountSwitcherModal';
 
 interface AccountViewProps {
@@ -34,6 +41,7 @@ interface AccountViewProps {
   isOAuthPending: boolean;
   onSignInWithRobloxOAuth: () => void;
   onSignOutRobloxOAuth: () => void;
+  onOpenGameInApp?: (game: RobloxGame) => void;
   oauthKeys?: MoonOAuthKeysInfo | null;
   isRotatingKeys?: boolean;
   onRotateOAuthKeys?: () => void;
@@ -51,6 +59,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
   isOAuthPending,
   onSignInWithRobloxOAuth,
   onSignOutRobloxOAuth,
+  onOpenGameInApp,
   oauthKeys,
   isRotatingKeys = false,
   onRotateOAuthKeys,
@@ -60,6 +69,32 @@ export const AccountView: React.FC<AccountViewProps> = ({
   const [isLinking, setIsLinking] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [userCreatedGames, setUserCreatedGames] = useState<RobloxGame[]>([]);
+  const [userFavGames, setUserFavGames] = useState<RobloxGame[]>([]);
+  const [isLoadingUserGames, setIsLoadingUserGames] = useState(false);
+
+  useEffect(() => {
+    if (!/^\d+$/.test(String(currentAccount.id || ''))) {
+      setUserCreatedGames([]);
+      setUserFavGames([]);
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingUserGames(true);
+    fetchUserRobloxExperiences(currentAccount.id)
+      .then((res) => {
+        if (!cancelled) {
+          setUserCreatedGames(res.created || []);
+          setUserFavGames(res.favorites || []);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingUserGames(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentAccount.id]);
 
   const handleCopyUserId = () => {
     navigator.clipboard.writeText(currentAccount.id);
@@ -100,11 +135,11 @@ export const AccountView: React.FC<AccountViewProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-              <User className="w-5 h-5 text-[#1a73e8] dark:text-[#8ab4f8]" />
+              <User className="w-5 h-5 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
               Official Roblox Account System
             </h2>
             <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full flex items-center gap-1">
-              <Radio className="w-3 h-3 animate-pulse" />
+              <Radio className="w-3 h-3" />
               Moon OAuth Synced
             </span>
           </div>
@@ -120,14 +155,14 @@ export const AccountView: React.FC<AccountViewProps> = ({
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 rounded-xl border border-emerald-200 dark:border-emerald-800 transition-colors"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Moon OAuth: @{oauthSession.account?.username}</span>
+              <span>OAuth: @{oauthSession.account?.username}</span>
               <LogOut className="w-3 h-3 ml-1 opacity-75" />
             </button>
           ) : (
             <button
               onClick={onSignInWithRobloxOAuth}
               disabled={isOAuthPending}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[#1a73e8] hover:bg-[#1557b0] disabled:bg-neutral-400 text-white rounded-xl transition-colors"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[var(--moon-accent)] hover:bg-[var(--moon-accent-hover)] disabled:bg-neutral-400 text-white rounded-xl transition-colors"
             >
               {isOAuthPending ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -172,7 +207,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
       {/* Active Roblox Account Profile Showcase */}
       <div className="p-6 bg-white dark:bg-[#282a2d] rounded-3xl border border-neutral-200 dark:border-neutral-800 shadow-sm relative overflow-hidden">
         {/* Top Google accent bar */}
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#1a73e8] via-[#ea4335] to-[#fbbc04]" />
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[var(--moon-accent)] via-[#ea4335] to-[#fbbc04]" />
 
         <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
           {/* Left: 3D Avatar Render */}
@@ -227,7 +262,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                   {currentAccount.isVerified && (
                     <span
                       title="Verified Roblox User"
-                      className="w-4 h-4 rounded-full bg-[#1a73e8] text-white flex items-center justify-center text-[10px] font-bold"
+                      className="w-4 h-4 rounded-full bg-[var(--moon-accent)] text-white flex items-center justify-center text-[10px] font-bold"
                     >
                       ✓
                     </span>
@@ -243,7 +278,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                 href={`https://www.roblox.com/users/${currentAccount.id}/profile`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1a73e8] dark:text-[#8ab4f8] hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-xl transition-colors self-center md:self-start"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] hover:bg-[var(--moon-accent-tint)] dark:hover:bg-[var(--moon-accent-soft)] rounded-xl transition-colors self-center md:self-start"
               >
                 <span>View on Roblox.com</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -266,7 +301,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                   <button
                     onClick={handleCopyUserId}
                     title="Copy User ID"
-                    className="p-1 hover:text-[#1a73e8]"
+                    className="p-1 hover:text-[var(--moon-accent)]"
                   >
                     {copiedId ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                   </button>
@@ -287,7 +322,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                 <div className="text-[10px] text-neutral-400 uppercase tracking-wider mb-0.5">
                   Followers
                 </div>
-                <div className="flex items-center gap-1 font-mono font-bold text-[#1a73e8] dark:text-[#8ab4f8]">
+                <div className="flex items-center gap-1 font-mono font-bold text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]">
                   <Users className="w-3.5 h-3.5" />
                   <span>{(currentAccount.followersCount ?? 0).toLocaleString()}</span>
                 </div>
@@ -328,7 +363,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                     >
                       <span className="font-semibold text-neutral-800 dark:text-neutral-200">{g.name}</span>
                       <span className="text-neutral-400">·</span>
-                      <span className="text-[#1a73e8] dark:text-[#8ab4f8] font-medium">{g.role}</span>
+                      <span className="text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] font-medium">{g.role}</span>
                     </div>
                   ))}
                 </div>
@@ -356,16 +391,16 @@ export const AccountView: React.FC<AccountViewProps> = ({
           <div className="flex gap-2">
             <input
               type="text"
-              placeholder="Enter real Roblox username (e.g. your username or Stickmasterluke)..."
+              placeholder="Enter Roblox username, User ID, or roblox.com/users/156/profile URL..."
               value={newUsernameInput}
               onChange={(e) => setNewUsernameInput(e.target.value)}
-              className="flex-1 h-9 px-3.5 text-xs bg-neutral-100 dark:bg-[#303134] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[#1a73e8]"
+              className="flex-1 h-9 px-3.5 text-xs bg-neutral-100 dark:bg-[#303134] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[var(--moon-accent)]"
               disabled={isLinking}
             />
             <button
               type="submit"
               disabled={isLinking || !newUsernameInput.trim()}
-              className="px-4 h-9 text-xs font-semibold bg-[#1a73e8] disabled:bg-neutral-400 text-white rounded-xl hover:bg-[#1557b0] transition-colors flex items-center gap-1.5 whitespace-nowrap"
+              className="px-4 h-9 text-xs font-semibold bg-[var(--moon-accent)] disabled:bg-neutral-400 text-white rounded-xl hover:bg-[var(--moon-accent-hover)] transition-colors flex items-center gap-1.5 whitespace-nowrap"
             >
               {isLinking ? (
                 <>
@@ -398,7 +433,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                 onClick={() => onSelectAccount(acc)}
                 className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
                   isCurrent
-                    ? 'border-[#1a73e8] bg-blue-50/50 dark:bg-blue-950/20 shadow-xs'
+                    ? 'border-[var(--moon-accent)] bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] shadow-xs'
                     : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-[#303134]'
                 }`}
               >
@@ -411,7 +446,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                       className="w-10 h-10 rounded-full object-cover bg-neutral-100"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#1a73e8] to-[#34a853] flex items-center justify-center text-white font-bold text-xs">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[var(--moon-accent)] to-[#34a853] flex items-center justify-center text-white font-bold text-xs">
                       {acc.username.charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -419,7 +454,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                   <div>
                     <div className="text-xs font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
                       <span>{acc.displayName}</span>
-                      {acc.isVerified && <span className="text-[10px] text-[#1a73e8]">✓</span>}
+                      {acc.isVerified && <span className="text-[10px] text-[var(--moon-accent)]">✓</span>}
                     </div>
                     <div className="text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
                       <span>@{acc.username}</span>
@@ -431,7 +466,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
 
                 <div className="flex items-center gap-2">
                   {isCurrent ? (
-                    <span className="text-[10px] font-semibold text-[#1a73e8] dark:text-[#8ab4f8] bg-blue-100 dark:bg-blue-900/40 px-2 py-0.5 rounded-full">
+                    <span className="text-[10px] font-semibold text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] px-2 py-0.5 rounded-full">
                       Active
                     </span>
                   ) : (
@@ -453,13 +488,86 @@ export const AccountView: React.FC<AccountViewProps> = ({
         </div>
       </div>
 
+      {/* Connected Roblox.com Profile Creations & Favorites */}
+      {/^\d+$/.test(String(currentAccount.id || '')) && (
+        <div className="p-5 bg-white dark:bg-[#282a2d] rounded-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+                <Gamepad2 className="w-4 h-4 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
+                <span>@{currentAccount.username}&apos;s Roblox.com Creations &amp; Favorites</span>
+              </h3>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                Synced directly from official Roblox.com games &amp; profile lists.
+              </p>
+            </div>
+            <a
+              href={`https://www.roblox.com/users/${currentAccount.id}/profile`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-medium text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] hover:underline flex items-center gap-1 shrink-0"
+            >
+              <span>roblox.com</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+
+          {isLoadingUserGames ? (
+            <div className="py-6 flex items-center justify-center gap-2 text-xs text-neutral-500">
+              <Loader2 className="w-4 h-4 animate-spin text-[var(--moon-accent)]" />
+              <span>Syncing experiences from Roblox.com...</span>
+            </div>
+          ) : userCreatedGames.length > 0 || userFavGames.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {[...userCreatedGames.slice(0, 4), ...userFavGames.slice(0, 4)]
+                .filter((g, idx, arr) => arr.findIndex((x) => x.placeId === g.placeId) === idx)
+                .slice(0, 8)
+                .map((g) => (
+                  <div
+                    key={g.placeId}
+                    onClick={() => onOpenGameInApp?.(g)}
+                    className="p-2.5 rounded-2xl bg-neutral-50 dark:bg-[#303134] border border-neutral-200/80 dark:border-neutral-700 hover:border-[var(--moon-accent)]/60 cursor-pointer transition-all flex items-center gap-2.5"
+                  >
+                    {g.iconUrl || g.thumbnail ? (
+                      <img
+                        src={g.iconUrl || g.thumbnail}
+                        alt={g.name}
+                        referrerPolicy="no-referrer"
+                        className="w-11 h-11 rounded-xl object-cover shrink-0 bg-neutral-200 dark:bg-neutral-800"
+                      />
+                    ) : (
+                      <div className="w-11 h-11 rounded-xl bg-[var(--moon-accent-soft)] text-[var(--moon-accent)] flex items-center justify-center shrink-0">
+                        <Play className="w-4 h-4 fill-current" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-neutral-900 dark:text-neutral-100 truncate">
+                        {g.name}
+                      </div>
+                      <div className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 truncate">
+                        {g.activePlayers > 0
+                          ? `${g.activePlayers.toLocaleString()} playing`
+                          : `${g.totalVisits} visits`}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          ) : (
+            <div className="text-xs text-neutral-500 dark:text-neutral-400 py-2">
+              No public creations or favorite games listed for @{currentAccount.username}.
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Moon OAuth 2.0 Cryptographic Keys & JWKS */}
       {oauthKeys && (
         <div className="p-5 bg-white dark:bg-[#282a2d] rounded-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8]" />
+                <KeyRound className="w-4 h-4 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
                 <span>Moon OAuth 2.0 Keys &amp; JWKS</span>
               </h3>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -472,7 +580,7 @@ export const AccountView: React.FC<AccountViewProps> = ({
                 href={oauthKeys.jwksUri}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 text-xs font-medium text-[#1a73e8] dark:text-[#8ab4f8] bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100 dark:hover:bg-blue-950/50 rounded-xl border border-blue-200/70 dark:border-blue-900/60 flex items-center gap-1.5 transition-colors"
+                className="px-3 py-1.5 text-xs font-medium text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] hover:opacity-90 rounded-xl border border-[var(--moon-accent)]/25 flex items-center gap-1.5 transition-all"
               >
                 <span>View JWKS</span>
                 <ExternalLink className="w-3 h-3" />

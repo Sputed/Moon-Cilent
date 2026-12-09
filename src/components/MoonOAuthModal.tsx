@@ -117,7 +117,7 @@ export const MoonOAuthModal: React.FC<MoonOAuthModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
       <div className="relative w-full max-w-md bg-white dark:bg-[#282a2d] rounded-3xl border border-neutral-200 dark:border-neutral-700 shadow-2xl p-6 overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#1a73e8] via-[#8ab4f8] to-[#34a853]" />
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[var(--moon-accent)] via-[var(--moon-accent-light)] to-[#34a853]" />
 
         <button
           onClick={onClose}
@@ -150,7 +150,7 @@ export const MoonOAuthModal: React.FC<MoonOAuthModalProps> = ({
             }}
             className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
               mode === 'moon'
-                ? 'bg-white dark:bg-[#303134] text-[#1a73e8] dark:text-[#8ab4f8] shadow-xs'
+                ? 'bg-white dark:bg-[#303134] text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] shadow-xs'
                 : 'text-neutral-500 dark:text-neutral-400'
             }`}
           >
@@ -165,7 +165,7 @@ export const MoonOAuthModal: React.FC<MoonOAuthModalProps> = ({
             }}
             className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
               mode === 'roblox'
-                ? 'bg-white dark:bg-[#303134] text-[#1a73e8] dark:text-[#8ab4f8] shadow-xs'
+                ? 'bg-white dark:bg-[#303134] text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] shadow-xs'
                 : 'text-neutral-500 dark:text-neutral-400'
             }`}
           >
@@ -191,7 +191,7 @@ export const MoonOAuthModal: React.FC<MoonOAuthModalProps> = ({
                 value={moonUsername}
                 onChange={(e) => setMoonUsername(e.target.value)}
                 placeholder="e.g. MoonPilot"
-                className="w-full h-9 px-3 text-xs bg-neutral-100 dark:bg-[#202124] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[#1a73e8]"
+                className="w-full h-9 px-3 text-xs bg-neutral-100 dark:bg-[#202124] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[var(--moon-accent)]"
               />
             </div>
 
@@ -204,7 +204,7 @@ export const MoonOAuthModal: React.FC<MoonOAuthModalProps> = ({
                 value={moonDisplayName}
                 onChange={(e) => setMoonDisplayName(e.target.value)}
                 placeholder="Moon Pilot"
-                className="w-full h-9 px-3 text-xs bg-neutral-100 dark:bg-[#202124] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[#1a73e8]"
+                className="w-full h-9 px-3 text-xs bg-neutral-100 dark:bg-[#202124] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[var(--moon-accent)]"
               />
             </div>
           </div>
@@ -220,7 +220,7 @@ export const MoonOAuthModal: React.FC<MoonOAuthModalProps> = ({
                   value={robloxQuery}
                   onChange={(e) => setRobloxQuery(e.target.value)}
                   placeholder="e.g. Builderman or Stickmasterluke"
-                  className="flex-1 h-9 px-3 text-xs bg-neutral-100 dark:bg-[#202124] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[#1a73e8]"
+                  className="flex-1 h-9 px-3 text-xs bg-neutral-100 dark:bg-[#202124] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[var(--moon-accent)]"
                 />
                 <button
                   type="button"
@@ -239,7 +239,7 @@ export const MoonOAuthModal: React.FC<MoonOAuthModalProps> = ({
                   key={preset}
                   type="button"
                   onClick={() => handleVerifyRoblox(preset)}
-                  className="px-2.5 py-1 text-[11px] bg-neutral-100 dark:bg-[#202124] hover:text-[#1a73e8] dark:hover:text-[#8ab4f8] text-neutral-600 dark:text-neutral-300 rounded-full border border-neutral-200 dark:border-neutral-700"
+                  className="px-2.5 py-1 text-[11px] bg-neutral-100 dark:bg-[#202124] hover:text-[var(--moon-accent)] dark:hover:text-[var(--moon-accent-light)] text-neutral-600 dark:text-neutral-300 rounded-full border border-neutral-200 dark:border-neutral-700"
                 >
                   @{preset}
                 </button>
@@ -274,10 +274,10 @@ export const MoonOAuthModal: React.FC<MoonOAuthModalProps> = ({
         <div className="p-3 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/50 text-[11px] space-y-1.5 mb-5">
           <div className="flex items-center justify-between text-neutral-600 dark:text-neutral-300">
             <span className="flex items-center gap-1">
-              <KeyRound className="w-3 h-3 text-[#1a73e8]" />
+              <KeyRound className="w-3 h-3 text-[var(--moon-accent)]" />
               Client ID
             </span>
-            <span className="font-mono text-[#1a73e8] dark:text-[#8ab4f8]">{authRequest.clientId}</span>
+            <span className="font-mono text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]">{authRequest.clientId}</span>
           </div>
           <div className="flex items-center justify-between text-neutral-600 dark:text-neutral-300">
             <span className="flex items-center gap-1">
@@ -310,7 +310,7 @@ export const MoonOAuthModal: React.FC<MoonOAuthModalProps> = ({
             type="button"
             disabled={isSubmitting}
             onClick={() => handleDecision('approve')}
-            className="col-span-3 h-10 rounded-xl bg-[#1a73e8] hover:bg-[#1557b0] disabled:bg-neutral-400 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+            className="col-span-3 h-10 rounded-xl bg-[var(--moon-accent)] hover:bg-[var(--moon-accent-hover)] disabled:bg-neutral-400 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
           >
             {isSubmitting ? (
               <>

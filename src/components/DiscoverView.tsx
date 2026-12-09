@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import {
   Play,
-  Zap,
   Flame,
   Search,
   Plus,
   Radio,
   Loader2,
   Bookmark,
+  Globe2,
+  ExternalLink,
+  ThumbsUp,
 } from 'lucide-react';
 import { RobloxGame } from '../types/launcher';
 import { GameCard } from './GameCard';
@@ -16,6 +18,8 @@ import heroShowcaseFallback from '../assets/images/roblox_hero_showcase_17932513
 
 interface DiscoverViewProps {
   games: RobloxGame[];
+  promotedGame?: RobloxGame | null;
+  enableAjarIntegration?: boolean;
   bookmarkedPlaceIds?: string[];
   searchQuery: string;
   onSearchChange: (q: string) => void;
@@ -33,6 +37,8 @@ interface DiscoverViewProps {
 
 export const DiscoverView: React.FC<DiscoverViewProps> = ({
   games,
+  promotedGame,
+  enableAjarIntegration = true,
   bookmarkedPlaceIds = [],
   searchQuery,
   onSearchChange,
@@ -137,7 +143,13 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
     isBookmarked: bookmarkedSet.has(g.placeId),
   }));
 
-  const featuredGame = displayGames[0] || null;
+  const featuredGame = promotedGame
+    ? {
+        ...promotedGame,
+        isPromoted: true,
+        isBookmarked: bookmarkedSet.has(promotedGame.placeId),
+      }
+    : displayGames[0] || null;
 
   return (
     <div className="space-y-6">
@@ -164,14 +176,14 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           {onOpenConnectionModal && (
             <button
               onClick={onOpenConnectionModal}
-              className="px-2.5 py-1 text-[11px] font-semibold text-[#1a73e8] dark:text-[#8ab4f8] bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded-lg transition-colors whitespace-nowrap"
+              className="px-2.5 py-1 text-[11px] font-semibold text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] hover:opacity-90 rounded-lg transition-all whitespace-nowrap"
             >
               Inspect API & Endpoints
             </button>
           )}
 
           {isLiveLoading && (
-            <div className="flex items-center gap-1.5 text-xs text-[#1a73e8] dark:text-[#8ab4f8] font-medium">
+            <div className="flex items-center gap-1.5 text-xs text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] font-medium">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
               <span>Loading Roblox experiences...</span>
             </div>
@@ -179,7 +191,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         </div>
       </div>
 
-      {/* Hero Showcase Split */}
+      {/* Promoted Hero Showcase */}
       {!searchQuery && featuredGame && (
         <div className="relative rounded-3xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-900 shadow-sm">
           <div className="absolute inset-0">
@@ -187,13 +199,13 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               src={featuredGame.bannerImage || featuredGame.thumbnail || heroShowcaseFallback}
               alt={featuredGame.name}
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-center opacity-40 blur-xs scale-105"
+              className="w-full h-full object-cover object-center opacity-50 scale-105"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/60 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/65 to-black/20" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/65 to-transparent" />
           </div>
 
-          <div className="relative z-10 p-6 md:p-8 max-w-2xl flex flex-col justify-end min-h-[290px]">
+          <div className="relative z-10 p-6 md:p-8 max-w-3xl flex flex-col justify-end min-h-[290px]">
             <div className="flex items-start gap-4 mb-4">
               {(featuredGame.iconUrl || featuredGame.thumbnail) && (
                 <img
@@ -208,17 +220,25 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 <div className="flex flex-wrap items-center gap-2 mb-1.5 text-xs font-semibold text-neutral-300">
                   <span className="flex items-center gap-1 text-amber-400">
                     <Flame className="w-4 h-4 fill-current" />
-                    Featured Experience
+                    Promoted Experience
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="text-emerald-400 font-mono tabular-nums">
-                    {featuredGame.activePlayers.toLocaleString()} Playing Live
-                  </span>
+                  <span>By {featuredGame.creator}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="text-blue-400 flex items-center gap-1">
-                    <Zap className="w-3.5 h-3.5" />
-                    Official Client Ready
+                  <span>{featuredGame.category}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-emerald-400 font-mono tabular-nums flex items-center gap-1">
+                    <ThumbsUp className="w-3 h-3" />
+                    {featuredGame.rating}%
                   </span>
+                  {featuredGame.activePlayers > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-emerald-300 font-mono tabular-nums">
+                        {featuredGame.activePlayers.toLocaleString()} Playing
+                      </span>
+                    </>
+                  )}
                 </div>
 
                 <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight leading-tight">
@@ -231,20 +251,33 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               {featuredGame.description}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 onClick={() => (onOpenInApp ? onOpenInApp(featuredGame) : onLaunchGame(featuredGame))}
-                className="flex items-center gap-2 px-6 py-2.5 bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-semibold rounded-full transition-all shadow-md active:scale-95 whitespace-nowrap"
+                className="flex items-center gap-2 px-5 py-2.5 bg-[var(--moon-accent)] hover:bg-[var(--moon-accent-hover)] text-white text-xs font-semibold rounded-full transition-all shadow-md active:scale-95 whitespace-nowrap"
               >
                 <Play className="w-4 h-4 fill-current" />
-                <span>Open Game in App (Place #{featuredGame.placeId})</span>
+                <span>Play Game (Place #{featuredGame.placeId})</span>
               </button>
+
+              {enableAjarIntegration && (
+                <a
+                  href={`https://www.roblox.com/games/${encodeURIComponent(featuredGame.placeId)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 px-4 py-2.5 bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs font-semibold rounded-full transition-all border border-white/25 whitespace-nowrap"
+                >
+                  <Globe2 className="w-3.5 h-3.5" />
+                  <span>Play via Ajar</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
 
               <button
                 onClick={() => onInspectServers(featuredGame)}
                 className="flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white text-xs font-medium rounded-full transition-all border border-white/20 whitespace-nowrap"
               >
-                <span>Live Server Cluster & Ping</span>
+                <span>Live Servers</span>
               </button>
 
               {onToggleBookmark && (
@@ -257,7 +290,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   }`}
                 >
                   <Bookmark className={`w-3.5 h-3.5 ${featuredGame.isBookmarked ? 'fill-current' : ''}`} />
-                  <span>{featuredGame.isBookmarked ? 'Pinned to Sidebar' : 'Bookmark'}</span>
+                  <span>{featuredGame.isBookmarked ? 'Pinned' : 'Bookmark'}</span>
                 </button>
               )}
             </div>
@@ -270,7 +303,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="text-xs font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-              <Plus className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8]" />
+              <Plus className="w-4 h-4 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
               Connect Any Place ID or Game URL from Roblox
             </div>
             <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
@@ -285,14 +318,14 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                 placeholder="Place ID or roblox.com/games/... link"
                 value={placeIdOrUrl}
                 onChange={(e) => setPlaceIdOrUrl(e.target.value)}
-                className="h-8 px-3 text-xs bg-neutral-100 dark:bg-[#303134] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[#1a73e8] w-64"
+                className="h-8 px-3 text-xs bg-neutral-100 dark:bg-[#303134] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[var(--moon-accent)] w-64"
                 autoFocus
                 disabled={isResolvingPlace}
               />
               <button
                 type="submit"
                 disabled={isResolvingPlace || !placeIdOrUrl.trim()}
-                className="h-8 px-3.5 text-xs font-semibold bg-[#1a73e8] disabled:bg-neutral-400 text-white rounded-xl hover:bg-[#1557b0] transition-colors flex items-center gap-1.5 whitespace-nowrap"
+                className="h-8 px-3.5 text-xs font-semibold bg-[var(--moon-accent)] disabled:bg-neutral-400 text-white rounded-xl hover:bg-[var(--moon-accent-hover)] transition-colors flex items-center gap-1.5 whitespace-nowrap"
               >
                 {isResolvingPlace ? (
                   <>
@@ -317,7 +350,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           ) : (
             <button
               onClick={() => setIsAddingCustom(true)}
-              className="h-8 px-3.5 text-xs font-medium text-[#1a73e8] dark:text-[#8ab4f8] bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded-xl transition-colors whitespace-nowrap self-start md:self-auto"
+              className="h-8 px-3.5 text-xs font-medium text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] hover:opacity-90 rounded-xl transition-all whitespace-nowrap self-start md:self-auto"
             >
               + Enter Place ID / URL
             </button>
@@ -363,7 +396,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
             <span className="text-xs font-mono text-neutral-400 dark:text-neutral-500 tabular-nums">
               ({displayGames.length} games)
             </span>
-            {isSearchingLive && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1a73e8]" />}
+            {isSearchingLive && <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--moon-accent)]" />}
           </div>
         </div>
 
@@ -392,7 +425,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
             </p>
             <button
               onClick={() => setIsAddingCustom(true)}
-              className="px-4 py-2 text-xs font-semibold bg-[#1a73e8] text-white rounded-xl hover:bg-[#1557b0] transition-colors"
+              className="px-4 py-2 text-xs font-semibold bg-[var(--moon-accent)] text-white rounded-xl hover:bg-[var(--moon-accent-hover)] transition-colors"
             >
               Enter Place ID Directly
             </button>

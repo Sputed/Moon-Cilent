@@ -132,6 +132,16 @@ export async function fetchWindowsClientVersion(): Promise<import('../types/laun
   }
 }
 
+export async function fetchAjarRepoInfo(): Promise<import('./clientTweaks').AjarRepoInfo | null> {
+  try {
+    const res = await fetch('/api/integrations/ajar');
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 export interface MoonOAuthKeysInfo {
   clientId: string;
   clientSecretMasked: string;
@@ -335,6 +345,19 @@ export async function fetchRobloxOAuthSession(): Promise<RobloxOAuthSessionRespo
       oauthConfigured: true,
       openCloudConfigured: false,
     };
+  }
+}
+
+
+export async function fetchUserRobloxExperiences(
+  userId: string
+): Promise<{ created: RobloxGame[]; favorites: RobloxGame[] }> {
+  try {
+    const res = await fetch(`/api/roblox/users/${encodeURIComponent(userId)}/experiences`);
+    if (!res.ok) return { created: [], favorites: [] };
+    return await res.json();
+  } catch {
+    return { created: [], favorites: [] };
   }
 }
 

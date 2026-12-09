@@ -47,7 +47,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
           ) : isInstallable ? (
             <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-[#202124] border border-neutral-200 dark:border-neutral-800 space-y-3">
               <div className="flex items-center gap-2 text-xs font-bold text-neutral-900 dark:text-neutral-100">
-                <Monitor className="w-4 h-4 text-[#1a73e8]" />
+                <Monitor className="w-4 h-4 text-[var(--moon-accent)]" />
                 <span>Ready to Install</span>
               </div>
               <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
@@ -58,7 +58,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
                   const ok = await install();
                   if (ok) onClose();
                 }}
-                className="w-full py-2.5 px-4 bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs"
+                className="w-full py-2.5 px-4 bg-[var(--moon-accent)] hover:bg-[var(--moon-accent-hover)] text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>Install Moon Client</span>
@@ -67,7 +67,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
           ) : isIOS ? (
             <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-[#202124] border border-neutral-200 dark:border-neutral-800 space-y-2">
               <div className="flex items-center gap-2 text-xs font-bold text-neutral-900 dark:text-neutral-100">
-                <Smartphone className="w-4 h-4 text-[#1a73e8]" />
+                <Smartphone className="w-4 h-4 text-[var(--moon-accent)]" />
                 <span>Install on iPhone / iPad</span>
               </div>
               <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
@@ -77,7 +77,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
           ) : (
             <div className="p-4 rounded-2xl bg-neutral-50 dark:bg-[#202124] border border-neutral-200 dark:border-neutral-800 space-y-2">
               <div className="flex items-center gap-2 text-xs font-bold text-neutral-900 dark:text-neutral-100">
-                <Monitor className="w-4 h-4 text-[#1a73e8]" />
+                <Monitor className="w-4 h-4 text-[var(--moon-accent)]" />
                 <span>Install via Browser Menu</span>
               </div>
               <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
@@ -111,7 +111,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
               <a
                 href="/pwa-512x512.png"
                 download="moon-client-icon-512.png"
-                className="px-2.5 py-1.5 text-[11px] font-semibold text-[#1a73e8] dark:text-[#8ab4f8] bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded-lg transition-colors"
+                className="px-2.5 py-1.5 text-[11px] font-semibold text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] hover:opacity-90 rounded-lg transition-all"
               >
                 PNG 512px
               </a>
@@ -121,14 +121,14 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
           {/* Official Roblox Client Engine Link */}
           <div className="pt-3 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-3">
             <div className="text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
-              <Download className="w-3.5 h-3.5 text-[#1a73e8] shrink-0" />
+              <Download className="w-3.5 h-3.5 text-[var(--moon-accent)] shrink-0" />
               <span>Roblox Player Engine</span>
             </div>
             <a
               href="https://www.roblox.com/download"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1a73e8] dark:text-[#8ab4f8] bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] hover:opacity-90 rounded-lg transition-all whitespace-nowrap"
             >
               <span>Download Roblox</span>
               <ExternalLink className="w-3 h-3" />

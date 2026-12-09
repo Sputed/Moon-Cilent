@@ -94,14 +94,14 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                 className="w-16 h-16 rounded-full object-cover border-2 border-white dark:border-[#282a2d] shadow-sm bg-neutral-100"
               />
             ) : (
-              <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[#1a73e8] to-[#34a853] flex items-center justify-center text-white text-xl font-bold">
+              <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[var(--moon-accent)] to-[#34a853] flex items-center justify-center text-white text-xl font-bold">
                 {currentAccount.username.charAt(0).toUpperCase()}
               </div>
             )}
             {currentAccount.isVerified && (
               <div
                 title="Verified Roblox User"
-                className="absolute bottom-0 right-0 w-5 h-5 bg-[#1a73e8] rounded-full flex items-center justify-center text-white text-[10px] font-bold shadow-xs"
+                className="absolute bottom-0 right-0 w-5 h-5 bg-[var(--moon-accent)] rounded-full flex items-center justify-center text-white text-[10px] font-bold shadow-xs"
               >
                 ✓
               </div>
@@ -111,7 +111,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
           <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5 justify-center">
             <span>{currentAccount.displayName}</span>
             {currentAccount.isVerified && (
-              <span className="text-xs text-[#1a73e8] dark:text-[#8ab4f8]">✓</span>
+              <span className="text-xs text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]">✓</span>
             )}
           </h3>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -120,11 +120,11 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
 
           <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-xs">
             <div className="flex items-center gap-1 font-mono tabular-nums text-neutral-700 dark:text-neutral-300 font-semibold bg-neutral-100 dark:bg-[#303134] px-2.5 py-1 rounded-full">
-              <Users className="w-3.5 h-3.5 text-[#1a73e8]" />
+              <Users className="w-3.5 h-3.5 text-[var(--moon-accent)]" />
               <span>{(currentAccount.friendsCount ?? 0).toLocaleString()} Friends</span>
             </div>
             {currentAccount.isVerified && (
-              <span className="flex items-center gap-1 text-[11px] font-semibold text-[#1a73e8] dark:text-[#8ab4f8] bg-blue-50 dark:bg-blue-950/40 px-2.5 py-1 rounded-full">
+              <span className="flex items-center gap-1 text-[11px] font-semibold text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] px-2.5 py-1 rounded-full">
                 <ShieldCheck className="w-3 h-3" />
                 Verified
               </span>
@@ -156,7 +156,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                   }}
                   className={`flex items-center justify-between p-2.5 rounded-2xl cursor-pointer transition-all ${
                     isSelected
-                      ? 'bg-blue-50/70 dark:bg-blue-950/30 border border-[#1a73e8]/30'
+                      ? 'bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] border border-[var(--moon-accent)]/30'
                       : 'hover:bg-neutral-100 dark:hover:bg-[#303134]'
                   }`}
                 >
@@ -177,7 +177,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                       <div className="text-xs font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
                         <span>{acc.displayName}</span>
                         {isSelected && (
-                          <span className="text-[10px] font-normal text-[#1a73e8] dark:text-[#8ab4f8]">
+                          <span className="text-[10px] font-normal text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]">
                             (Active)
                           </span>
                         )}
@@ -191,7 +191,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                   </div>
 
                   {isSelected && (
-                    <Check className="w-4 h-4 text-[#1a73e8] dark:text-[#8ab4f8]" />
+                    <Check className="w-4 h-4 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
                   )}
                 </div>
               );
@@ -224,19 +224,19 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
         {isAdding ? (
           <form onSubmit={handleSearchAndLink} className="pt-3 border-t border-neutral-200 dark:border-neutral-700 space-y-2.5">
             <div className="text-xs font-bold text-neutral-800 dark:text-neutral-200">
-              Link Roblox Username
+              Connect Roblox.com Profile
             </div>
             <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-              Enter a Roblox username to load its public 3D avatar and profile data.
+              Enter a Roblox username, User ID, or <code className="font-mono">roblox.com/users/.../profile</code> URL.
             </p>
 
             <div className="flex gap-2">
               <input
                 type="text"
-                placeholder="Real Roblox Username (e.g. Stickmasterluke)"
+                placeholder="Username or roblox.com/users/156/profile"
                 value={usernameInput}
                 onChange={(e) => setUsernameInput(e.target.value)}
-                className="flex-1 h-8 px-3 text-xs bg-neutral-100 dark:bg-[#303134] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[#1a73e8]"
+                className="flex-1 h-8 px-3 text-xs bg-neutral-100 dark:bg-[#303134] rounded-xl border border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:border-[var(--moon-accent)]"
                 required
                 disabled={isSearchingUser}
               />
@@ -252,7 +252,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
               <button
                 type="submit"
                 disabled={isSearchingUser || !usernameInput.trim()}
-                className="flex-1 h-8 text-xs font-semibold bg-[#1a73e8] disabled:bg-neutral-400 text-white rounded-xl hover:bg-[#1557b0] transition-colors flex items-center justify-center gap-1.5"
+                className="flex-1 h-8 text-xs font-semibold bg-[var(--moon-accent)] disabled:bg-neutral-400 text-white rounded-xl hover:bg-[var(--moon-accent-hover)] transition-colors flex items-center justify-center gap-1.5"
               >
                 {isSearchingUser ? (
                   <>
@@ -281,7 +281,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
               <button
                 onClick={onSignInWithRobloxOAuth}
                 disabled={isOAuthPending}
-                className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-semibold bg-[#1a73e8] hover:bg-[#1557b0] disabled:bg-neutral-400 text-white rounded-2xl transition-colors"
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-semibold bg-[var(--moon-accent)] hover:bg-[var(--moon-accent-hover)] disabled:bg-neutral-400 text-white rounded-2xl transition-colors"
               >
                 {isOAuthPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -303,10 +303,10 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
 
             <button
               onClick={() => setIsAdding(true)}
-              className="w-full flex items-center justify-center gap-2 py-2 text-xs font-semibold text-[#1a73e8] dark:text-[#8ab4f8] hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-2xl transition-colors"
+              className="w-full flex items-center justify-center gap-2 py-2 text-xs font-semibold text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] hover:bg-[var(--moon-accent-tint)] dark:hover:bg-[var(--moon-accent-soft)] rounded-2xl transition-colors"
             >
               <UserPlus className="w-4 h-4" />
-              <span>Link by Username</span>
+              <span>Link via Roblox.com URL or Username</span>
             </button>
           </div>
         )}

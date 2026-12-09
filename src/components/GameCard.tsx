@@ -45,9 +45,9 @@ export const GameCard: React.FC<GameCardProps> = ({
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-[#1a73e8]/10 via-[#34a853]/10 to-neutral-100 dark:to-neutral-800">
+            <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-[var(--moon-accent-soft)] via-[#34a853]/10 to-neutral-100 dark:to-neutral-800">
               <div className="w-12 h-12 rounded-xl bg-white/80 dark:bg-neutral-700/80 flex items-center justify-center mb-2 shadow-xs">
-                <Sparkles className="w-6 h-6 text-[#1a73e8] dark:text-[#8ab4f8]" />
+                <Sparkles className="w-6 h-6 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
               </div>
               <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 line-clamp-1">
                 {game.name}
@@ -55,6 +55,12 @@ export const GameCard: React.FC<GameCardProps> = ({
               <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
                 {game.category}
               </span>
+            </div>
+          )}
+
+          {(game.isPromoted || game.placeId === '120146302941738') && (
+            <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg bg-[var(--moon-accent)] text-white text-[10px] font-bold tracking-wide shadow-sm">
+              Promoted
             </div>
           )}
 
@@ -77,7 +83,7 @@ export const GameCard: React.FC<GameCardProps> = ({
 
         {/* Title and Creator */}
         <div className="mb-2">
-          <h3 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 leading-snug line-clamp-1 group-hover:text-[#1a73e8] dark:group-hover:text-[#8ab4f8] transition-colors">
+          <h3 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 leading-snug line-clamp-1 group-hover:text-[var(--moon-accent)] dark:group-hover:text-[var(--moon-accent-light)] transition-colors">
             {game.name}
           </h3>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
@@ -105,7 +111,7 @@ export const GameCard: React.FC<GameCardProps> = ({
       <div className="flex items-center gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800">
         <button
           onClick={() => (onOpenInApp ? onOpenInApp(game) : onLaunch(game))}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-[#1a73e8] hover:bg-[#1557b0] dark:bg-[#8ab4f8] dark:hover:bg-[#a8c7fa] text-white dark:text-[#202124] text-xs font-semibold rounded-xl transition-all shadow-xs hover:shadow-sm whitespace-nowrap active:scale-[0.98]"
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-[var(--moon-accent)] hover:bg-[var(--moon-accent-hover)] text-white text-xs font-semibold rounded-xl transition-all shadow-xs hover:shadow-sm whitespace-nowrap active:scale-[0.98]"
         >
           <Play className="w-3.5 h-3.5 fill-current" />
           <span>Play</span>

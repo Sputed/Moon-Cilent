@@ -139,7 +139,7 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
               className="w-full h-full object-cover opacity-80"
             />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-[#1a73e8]/40 via-[#202124] to-[#0f172a]" />
+            <div className="w-full h-full bg-gradient-to-br from-[var(--moon-accent-soft)] via-[#202124] to-[#0f172a]" />
           )}
 
           {!showVideo && (
@@ -163,12 +163,12 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
             >
               {showVideo ? (
                 <>
-                  <ImageIcon className="w-3.5 h-3.5 text-[#8ab4f8]" />
+                  <ImageIcon className="w-3.5 h-3.5 text-[var(--moon-accent-light)]" />
                   <span>Show Banner</span>
                 </>
               ) : (
                 <>
-                  <Film className="w-3.5 h-3.5 text-[#8ab4f8]" />
+                  <Film className="w-3.5 h-3.5 text-[var(--moon-accent-light)]" />
                   <span>Watch Game Video</span>
                 </>
               )}
@@ -185,7 +185,7 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
                   className="w-14 h-14 rounded-2xl object-cover shrink-0 shadow-lg border-2 border-white/25 bg-neutral-900"
                 />
               ) : (
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#1a73e8] to-[#34a853] flex items-center justify-center text-white shrink-0 border-2 border-white/20">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[var(--moon-accent)] to-[#34a853] flex items-center justify-center text-white shrink-0 border-2 border-white/20">
                   <Play className="w-6 h-6 fill-current" />
                 </div>
               )}
@@ -211,7 +211,7 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
         {/* Launch Pipeline Stepper */}
         <div className="p-4 bg-neutral-50 dark:bg-[#303134] rounded-2xl border border-neutral-200/80 dark:border-neutral-700/80 mb-5 space-y-3">
           <div className="text-xs font-bold text-neutral-800 dark:text-neutral-200 uppercase tracking-wider flex items-center gap-1.5">
-            <Zap className="w-3.5 h-3.5 text-[#1a73e8] dark:text-[#8ab4f8]" />
+            <Zap className="w-3.5 h-3.5 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
             Roblox Client Launch Pipeline
           </div>
 
@@ -258,7 +258,7 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
         {targetServer && (
           <div className="mb-4 p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-xs flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Server className="w-4 h-4 text-[#1a73e8]" />
+              <Server className="w-4 h-4 text-[var(--moon-accent)]" />
               <span className="font-semibold text-neutral-800 dark:text-neutral-200">
                 Target Instance: {targetServer.region}
               </span>
@@ -271,8 +271,8 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
 
         {/* Launch Feedback Banner */}
         {launchFeedback && (
-          <div className="mb-3 p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-800 dark:text-blue-300 flex items-center gap-2 animate-in fade-in">
-            <Radio className="w-3.5 h-3.5 text-[#1a73e8] shrink-0 animate-pulse" />
+          <div className="mb-3 p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-800 dark:text-blue-300 flex items-center gap-2">
+            <Radio className="w-3.5 h-3.5 text-[var(--moon-accent)] shrink-0" />
             <span>{launchFeedback}</span>
           </div>
         )}
@@ -286,7 +286,7 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
               onClick={() => setProtocolMode('modern')}
               className={`px-2.5 py-1 text-[11px] font-medium rounded-lg transition-colors ${
                 protocolMode === 'modern'
-                  ? 'bg-white dark:bg-[#202124] text-[#1a73e8] dark:text-[#8ab4f8] shadow-xs font-semibold'
+                  ? 'bg-white dark:bg-[#202124] text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] shadow-xs font-semibold'
                   : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
               }`}
             >
@@ -297,7 +297,7 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
               onClick={() => setProtocolMode('windows-player')}
               className={`px-2.5 py-1 text-[11px] font-medium rounded-lg transition-colors ${
                 protocolMode === 'windows-player'
-                  ? 'bg-white dark:bg-[#202124] text-[#1a73e8] dark:text-[#8ab4f8] shadow-xs font-semibold'
+                  ? 'bg-white dark:bg-[#202124] text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] shadow-xs font-semibold'
                   : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
               }`}
             >
@@ -308,7 +308,7 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
               onClick={() => setProtocolMode('classic')}
               className={`px-2.5 py-1 text-[11px] font-medium rounded-lg transition-colors ${
                 protocolMode === 'classic'
-                  ? 'bg-white dark:bg-[#202124] text-[#1a73e8] dark:text-[#8ab4f8] shadow-xs font-semibold'
+                  ? 'bg-white dark:bg-[#202124] text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] shadow-xs font-semibold'
                   : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
               }`}
             >
@@ -321,7 +321,7 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
         <div className="space-y-2 mb-4">
           <button
             onClick={handleLaunchProtocol}
-            className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-[#1a73e8] hover:bg-[#1557b0] text-white text-sm font-bold rounded-2xl transition-all shadow-md active:scale-98"
+            className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-[var(--moon-accent)] hover:bg-[var(--moon-accent-hover)] text-white text-sm font-bold rounded-2xl transition-all shadow-md active:scale-98"
           >
             <Play className="w-4 h-4 fill-current" />
             <span>Launch Native Roblox Client</span>
@@ -333,7 +333,7 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
             rel="noopener noreferrer"
             className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-neutral-100 dark:bg-[#303134] hover:bg-neutral-200 dark:hover:bg-[#3c4043] text-neutral-800 dark:text-neutral-200 text-xs font-semibold rounded-2xl transition-all"
           >
-            <Globe className="w-3.5 h-3.5 text-[#1a73e8]" />
+            <Globe className="w-3.5 h-3.5 text-[var(--moon-accent)]" />
             <span>Launch via Official Roblox.com</span>
             <ExternalLink className="w-3 h-3 text-neutral-400" />
           </a>
@@ -342,7 +342,7 @@ export const LaunchModal: React.FC<LaunchModalProps> = ({
             href="https://www.roblox.com/download"
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full flex items-center justify-center gap-1.5 py-2 px-4 text-xs font-medium text-[#1a73e8] dark:text-[#8ab4f8] hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-xl transition-colors"
+            className="w-full flex items-center justify-center gap-1.5 py-2 px-4 text-xs font-medium text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] hover:bg-[var(--moon-accent-tint)] dark:hover:bg-[var(--moon-accent-soft)] rounded-xl transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Need Roblox Player? Download Official Roblox Client</span>
