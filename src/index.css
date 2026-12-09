@@ -18,6 +18,10 @@
   }
 }
 
+.font-futura {
+  font-family: 'Futura', 'Futura PT', 'Futura MT', 'Century Gothic', 'Jost', sans-serif;
+}
+
 /* Custom sleek Google-style scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

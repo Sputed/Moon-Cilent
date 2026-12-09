@@ -3,6 +3,8 @@ import express, { type Request, type Response } from 'express';
 import http from 'http';
 import crypto from 'crypto';
 import path from 'path';
+import dns from 'dns/promises';
+import net from 'net';
 import { fileURLToPath } from 'url';
 import { registerMoonOAuthServer } from './server/moonOAuthServer.ts';
 import { registerAuthJsMoon } from './server/authJsRoblox.ts';
@@ -2368,6 +2370,219 @@ app.get('/api/integrations/ajar', async (_req: Request, res: Response) => {
     return res.json(payload);
   } catch {
     return res.json(fallbackPayload);
+  }
+});
+
+function isPrivateIpAddress(rawIp: string): boolean {
+  const ip = rawIp.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!ip) return true;
+  if (ip === '::1' || ip === '::') return true;
+  if (ip.startsWith('fe80:') || ip.startsWith('fc') || ip.startsWith('fd')) return true;
+
+  const v4Mapped = ip.startsWith('::ffff:') ? ip.slice(7) : ip;
+  if (net.isIPv4(v4Mapped)) {
+    const parts = v4Mapped.split('.').map(Number);
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+
+  return false;
+}
+
+async function assertPublicHttpUrl(rawUrl: string): Promise<URL> {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Only http:// and https:// URLs are supported');
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Embedded URL credentials are not allowed');
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.localdomain') ||
+    host === 'metadata.google.internal'
+  ) {
+    throw new Error('Local or internal hostnames cannot be browsed');
+  }
+
+  if (net.isIP(host)) {
+    if (isPrivateIpAddress(host)) {
+      throw new Error('Private or loopback IP addresses are blocked');
+    }
+    return parsed;
+  }
+
+  const records = await dns.lookup(host, { all: true }).catch(() => []);
+  if (!records || records.length === 0) {
+    throw new Error(`Could not resolve hostname "${host}"`);
+  }
+  for (const rec of records) {
+    if (isPrivateIpAddress(rec.address)) {
+      throw new Error('Hostname resolved to a private network address');
+    }
+  }
+  return parsed;
+}
+
+function escapeHtmlAttr(val: string): string {
+  return val
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function prepareProxiedHtml(rawHtml: string, finalUrl: string): { title: string; html: string } {
+  const titleMatch = rawHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch
+    ? titleMatch[1].replace(/\s+/g, ' ').replace(/&amp;/g, '&').trim()
+    : '';
+
+  // Strip frame-ancestors CSP meta tags so sandboxed srcDoc preview loads cleanly
+  let cleaned = rawHtml.replace(
+    /<meta[^>]+http-equiv=["']?Content-Security-Policy["']?[^>]*>/gi,
+    ''
+  );
+
+  const baseTag = `<base href="${escapeHtmlAttr(finalUrl)}" target="_self">`;
+  const navBridgeScript = `<script>
+(function(){
+  document.addEventListener('click', function(e){
+    var target = e.target;
+    while (target && target.tagName !== 'A') target = target.parentElement;
+    if (!target || !target.href) return;
+    if (/^(https?:)/i.test(target.href)) {
+      e.preventDefault();
+      window.parent.postMessage({ type: 'MOON_BROWSER_NAVIGATE', url: target.href }, '*');
+    }
+  }, true);
+  window.open = function(u){
+    if (u && typeof u === 'string') {
+      try {
+        var abs = new URL(u, document.baseURI).href;
+        window.parent.postMessage({ type: 'MOON_BROWSER_NAVIGATE', url: abs }, '*');
+      } catch(_) {}
+    }
+    return null;
+  };
+})();
+</script>`;
+
+  if (/<head[^>]*>/i.test(cleaned)) {
+    cleaned = cleaned.replace(/<head([^>]*)>/i, `<head$1>${baseTag}`);
+  } else if (/<html[^>]*>/i.test(cleaned)) {
+    cleaned = cleaned.replace(/<html([^>]*)>/i, `<html$1><head>${baseTag}</head>`);
+  } else {
+    cleaned = `<!doctype html><html><head>${baseTag}</head><body>${cleaned}</body></html>`;
+  }
+
+  if (/<\/body>/i.test(cleaned)) {
+    cleaned = cleaned.replace(/<\/body>/i, `${navBridgeScript}</body>`);
+  } else {
+    cleaned += navBridgeScript;
+  }
+
+  return { title, html: cleaned };
+}
+
+/**
+ * GET /api/browser/fetch?url=...
+ * SSRF-hardened web fetcher for Moon Client's built-in sandboxed browser view
+ */
+app.get('/api/browser/fetch', async (req: Request, res: Response) => {
+  const rawUrl = String(req.query.url || '').trim();
+  if (!rawUrl) {
+    return res.status(400).json({ error: 'Missing url query parameter' });
+  }
+
+  const start = Date.now();
+  try {
+    let currentUrl = await assertPublicHttpUrl(rawUrl);
+    let upstream: globalThis.Response | null = null;
+
+    for (let hop = 0; hop < 5; hop++) {
+      upstream = await fetch(currentUrl.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+        signal: AbortSignal.timeout(8500),
+      });
+
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const location = upstream.headers.get('location');
+        if (!location) break;
+        const nextResolved = new URL(location, currentUrl).toString();
+        currentUrl = await assertPublicHttpUrl(nextResolved);
+        continue;
+      }
+      break;
+    }
+
+    if (!upstream) {
+      return res.status(502).json({ error: 'No response from target site' });
+    }
+
+    const contentType = upstream.headers.get('content-type') || 'text/html; charset=utf-8';
+    const rawBody = await upstream.text();
+    const truncated = rawBody.length > 1_500_000;
+    const clippedBody = truncated ? rawBody.slice(0, 1_500_000) : rawBody;
+    const finalUrl = currentUrl.toString();
+    const isHtml =
+      contentType.toLowerCase().includes('text/html') ||
+      contentType.toLowerCase().includes('application/xhtml') ||
+      /^\s*<!doctype|^\s*<html/i.test(clippedBody);
+
+    if (isHtml) {
+      const { title, html } = prepareProxiedHtml(clippedBody, finalUrl);
+      return res.json({
+        ok: upstream.ok,
+        status: upstream.status,
+        latencyMs: Date.now() - start,
+        finalUrl,
+        contentType,
+        isHtml: true,
+        title: title || currentUrl.hostname,
+        html,
+        truncated,
+      });
+    }
+
+    return res.json({
+      ok: upstream.ok,
+      status: upstream.status,
+      latencyMs: Date.now() - start,
+      finalUrl,
+      contentType,
+      isHtml: false,
+      title: currentUrl.hostname,
+      text: clippedBody,
+      truncated,
+    });
+  } catch (err: any) {
+    return res.status(400).json({
+      ok: false,
+      status: 400,
+      latencyMs: Date.now() - start,
+      finalUrl: rawUrl,
+      error: err.message || 'Could not load URL in built-in browser',
+    });
   }
 });
 

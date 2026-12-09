@@ -18,6 +18,7 @@ import { InAppGameView } from './components/InAppGameView';
 import { MoonOAuthModal } from './components/MoonOAuthModal';
 import { ClientTweaksView } from './components/ClientTweaksView';
 import { RobloxWebApisView } from './components/RobloxWebApisView';
+import { BuiltInBrowserView } from './components/BuiltInBrowserView';
 import {
   ClientTweaksSettings,
   loadClientTweaks,
@@ -835,6 +836,10 @@ export default function App() {
               onJoinServerInstance={handleJoinServerInstance}
               onJoinCustomJobId={handleJoinCustomJobId}
             />
+          )}
+
+          {activeTab === 'browser' && (
+            <BuiltInBrowserView onNotify={showToast} />
           )}
 
           {activeTab === 'apis' && (

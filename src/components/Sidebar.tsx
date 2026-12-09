@@ -13,11 +13,12 @@ import {
   X,
   Users,
   Code2,
+  AppWindow,
 } from 'lucide-react';
 import { MoonLogo } from './MoonLogo';
 import { RobloxGame } from '../types/launcher';
 
-export type TabId = 'discover' | 'game' | 'friends' | 'servers' | 'apis' | 'account' | 'tweaks';
+export type TabId = 'discover' | 'game' | 'friends' | 'servers' | 'browser' | 'apis' | 'account' | 'tweaks';
 
 interface SidebarProps {
   activeTab: TabId;
@@ -82,6 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           : undefined,
     },
     { id: 'servers', label: 'Live Server Browser', icon: Globe2 },
+    { id: 'browser', label: 'Built-in Browser', icon: AppWindow },
     { id: 'apis', label: 'Roblox Web APIs', icon: Code2, badge: '57 sites' },
     { id: 'tweaks', label: 'Client Tweaks & Ajar', icon: Sliders },
     { id: 'account', label: 'Roblox Account System', icon: UserCheck, badge: `@${activeUsername}` },
