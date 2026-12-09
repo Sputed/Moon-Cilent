@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'motion/react';
 import {
   Play,
   Flame,
@@ -10,8 +11,16 @@ import {
   Globe2,
   ExternalLink,
   ThumbsUp,
+  Users,
+  BadgeCheck,
+  RefreshCw,
+  UserPlus,
+  Gamepad2,
+  Wrench,
+  Clock,
+  ArrowRight,
 } from 'lucide-react';
-import { RobloxGame } from '../types/launcher';
+import { RobloxAccount, RobloxFriend, RobloxGame } from '../types/launcher';
 import { GameCard } from './GameCard';
 import { searchRobloxGames, lookupPlaceId } from '../utils/robloxApi';
 import heroShowcaseFallback from '../assets/images/roblox_hero_showcase_1793251365201.jpg';
@@ -33,6 +42,16 @@ interface DiscoverViewProps {
   isLiveLoading: boolean;
   activeFilter: string;
   onOpenConnectionModal?: () => void;
+  currentAccount?: RobloxAccount | null;
+  friends?: RobloxFriend[];
+  totalFriendsCount?: number;
+  friendsSource?: 'roblox-friends-api' | 'auth-required' | 'unavailable';
+  profileFriendsUrl?: string;
+  isLoadingFriends?: boolean;
+  onRefreshFriends?: () => void;
+  onOpenFriendsTab?: () => void;
+  onInspectFriend?: (friend: RobloxFriend) => void;
+  onJoinFriendGame?: (placeId: string) => void;
 }
 
 export const DiscoverView: React.FC<DiscoverViewProps> = ({
@@ -52,11 +71,22 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
   isLiveLoading,
   activeFilter,
   onOpenConnectionModal,
+  currentAccount,
+  friends = [],
+  totalFriendsCount = 0,
+  friendsSource = 'auth-required',
+  profileFriendsUrl,
+  isLoadingFriends = false,
+  onRefreshFriends,
+  onOpenFriendsTab,
+  onInspectFriend,
+  onJoinFriendGame,
 }) => {
   const [placeIdOrUrl, setPlaceIdOrUrl] = useState('');
   const [isResolvingPlace, setIsResolvingPlace] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [isAddingCustom, setIsAddingCustom] = useState(false);
+  const [failedFriendAvatars, setFailedFriendAvatars] = useState<Record<string, boolean>>({});
 
   // Search results from live Roblox Omni-Search API
   const [liveSearchResults, setLiveSearchResults] = useState<RobloxGame[]>([]);
@@ -193,8 +223,13 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
 
       {/* Promoted Hero Showcase */}
       {!searchQuery && featuredGame && (
-        <div className="relative rounded-3xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-900 shadow-sm">
-          <div className="absolute inset-0">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+          className="group relative rounded-3xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-900 shadow-sm hover:shadow-xl transition-shadow duration-300"
+        >
+          <div className="absolute inset-0 overflow-hidden">
             <img
               src={featuredGame.bannerImage || featuredGame.thumbnail || heroShowcaseFallback}
               alt={featuredGame.name}
@@ -204,7 +239,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
                   e.currentTarget.src = heroShowcaseFallback;
                 }
               }}
-              className="w-full h-full object-cover object-center opacity-50 scale-105"
+              className="w-full h-full object-cover object-center opacity-50 scale-105 transform-gpu transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/65 to-black/20" />
             <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/65 to-transparent" />
@@ -303,6 +338,169 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
               )}
             </div>
           </div>
+        </motion.div>
+      )}
+
+      {/* Live Friends List Strip for Active Account */}
+      {!searchQuery && (
+        <div className="p-4 bg-white dark:bg-[#282a2d] rounded-2xl border border-neutral-200 dark:border-neutral-800 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Users className="w-4 h-4 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] shrink-0" />
+              <span className="text-xs font-bold text-neutral-900 dark:text-neutral-100 truncate">
+                {currentAccount ? `@${currentAccount.username}'s Friends` : 'Friends List'}
+              </span>
+              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-600">·</span>
+              <span className="text-xs font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
+                {totalFriendsCount.toLocaleString()} on Roblox
+              </span>
+              {friends.length > 0 && (
+                <>
+                  <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-600">·</span>
+                  <span className="text-xs font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-medium">
+                    {friends.filter((f) => f.presence !== 'Offline').length} active
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {onRefreshFriends && (
+                <button
+                  type="button"
+                  onClick={onRefreshFriends}
+                  disabled={isLoadingFriends}
+                  title="Sync friends from Roblox"
+                  className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-[#303134] rounded-lg transition-colors"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingFriends ? 'animate-spin' : ''}`} />
+                </button>
+              )}
+
+              {onOpenFriendsTab && (
+                <button
+                  type="button"
+                  onClick={onOpenFriendsTab}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] hover:opacity-90 rounded-xl transition-all whitespace-nowrap"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Manage Friends</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {friends.length > 0 ? (
+            <div className="flex items-stretch gap-3 overflow-x-auto pb-1">
+              {friends.map((friend, idx) => {
+                const avatarFailed = !!failedFriendAvatars[friend.id];
+                return (
+                  <motion.button
+                    key={friend.id}
+                    type="button"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.24,
+                      delay: Math.min(idx, 8) * 0.03,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    onClick={() => {
+                      if (friend.placeId && onJoinFriendGame) {
+                        onJoinFriendGame(friend.placeId);
+                      } else if (onInspectFriend) {
+                        onInspectFriend(friend);
+                      } else {
+                        onOpenFriendsTab?.();
+                      }
+                    }}
+                    className="group flex items-center gap-3 p-2.5 pr-3.5 min-w-[205px] max-w-[240px] shrink-0 text-left rounded-xl bg-neutral-50 dark:bg-[#303134] hover:bg-neutral-100 dark:hover:bg-[#3c4043] border border-neutral-200/80 dark:border-neutral-700/80 transform-gpu transition-[transform,background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:shadow-sm"
+                  >
+                    <div className="w-10 h-10 rounded-full overflow-hidden bg-neutral-200 dark:bg-neutral-700 shrink-0 border border-neutral-200 dark:border-neutral-600">
+                      {friend.avatarUrl && !avatarFailed ? (
+                        <img
+                          src={friend.avatarUrl}
+                          alt={friend.displayName}
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setFailedFriendAvatars((prev) => ({ ...prev, [friend.id]: true }))
+                          }
+                          className="w-full h-full object-cover transform-gpu transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs font-bold bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]">
+                          {friend.displayName.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1 text-xs font-bold text-neutral-900 dark:text-neutral-100 truncate">
+                        <span className="truncate">{friend.displayName}</span>
+                        {friend.isVerified && (
+                          <BadgeCheck className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                        )}
+                      </div>
+                      <div className="text-[11px] truncate mt-0.5">
+                        {friend.presence === 'In Game' ? (
+                          <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+                            <Gamepad2 className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{friend.lastLocation || 'In Game'}</span>
+                          </span>
+                        ) : friend.presence === 'In Studio' ? (
+                          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+                            <Wrench className="w-3 h-3 shrink-0" />
+                            <span>In Studio</span>
+                          </span>
+                        ) : friend.presence === 'Online' ? (
+                          <span className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400 font-semibold">
+                            <Radio className="w-3 h-3 shrink-0" />
+                            <span>Online</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-neutral-500 dark:text-neutral-400">
+                            <Clock className="w-3 h-3 shrink-0" />
+                            <span>Offline</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1 text-xs text-neutral-500 dark:text-neutral-400">
+              <span>
+                {friendsSource === 'auth-required'
+                  ? `@${currentAccount?.username || 'This account'} has ${totalFriendsCount.toLocaleString()} friends on Roblox. Roblox requires an authenticated ROBLOX_COOKIE session to list friends automatically.`
+                  : `@${currentAccount?.username || 'This account'} has ${totalFriendsCount.toLocaleString()} friends on Roblox.`}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {profileFriendsUrl && (
+                  <a
+                    href={profileFriendsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-neutral-100 dark:bg-[#303134] hover:bg-neutral-200 dark:hover:bg-[#3c4043] text-neutral-800 dark:text-neutral-100 rounded-xl whitespace-nowrap"
+                  >
+                    <span>Roblox.com Friends</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+                {onOpenFriendsTab && (
+                  <button
+                    type="button"
+                    onClick={onOpenFriendsTab}
+                    className="px-3 py-1.5 text-xs font-semibold bg-[var(--moon-accent)] text-white rounded-xl whitespace-nowrap"
+                  >
+                    Pin Friends
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -410,10 +608,11 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
 
         {displayGames.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-            {displayGames.map((game) => (
+            {displayGames.map((game, idx) => (
               <GameCard
-                key={game.id}
+                key={`${activeFilter}-${searchQuery ? 'search' : 'browse'}-${game.id}`}
                 game={game}
+                index={idx}
                 onOpenInApp={onOpenInApp}
                 onLaunch={onLaunchGame}
                 onToggleFavorite={onToggleFavorite}

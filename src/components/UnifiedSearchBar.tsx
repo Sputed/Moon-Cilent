@@ -26,7 +26,7 @@ import {
   RobloxCatalogSearchResult,
   UnifiedSearchResults,
 } from '../types/launcher';
-import { fetchUnifiedSearch } from '../utils/robloxApi';
+import { fetchUnifiedSearch, fetchGamesAutocomplete } from '../utils/robloxApi';
 
 interface UnifiedSearchBarProps {
   searchQuery: string;
@@ -100,6 +100,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
     totalCount: 0,
   });
   const [isVoiceListening, setIsVoiceListening] = useState(false);
+  const [autocompleteSuggestions, setAutocompleteSuggestions] = useState<string[]>([]);
   const [searchHistory, setSearchHistory] = useState<SearchHistoryEntry[]>(() => {
     try {
       const saved = localStorage.getItem(HISTORY_STORAGE_KEY);
@@ -173,6 +174,7 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
         items: [],
         totalCount: 0,
       });
+      setAutocompleteSuggestions([]);
       setIsLoading(false);
       return;
     }
@@ -181,8 +183,17 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
     let historyTimer: ReturnType<typeof setTimeout> | null = null;
     const timer = setTimeout(async () => {
       try {
-        const data = await fetchUnifiedSearch(trimmed);
+        const [data, acEntries] = await Promise.all([
+          fetchUnifiedSearch(trimmed),
+          fetchGamesAutocomplete(trimmed),
+        ]);
         setResults(data);
+        setAutocompleteSuggestions(
+          (acEntries || [])
+            .map((e) => e.searchQuery)
+            .filter((q) => Boolean(q) && q.toLowerCase() !== trimmed.toLowerCase())
+            .slice(0, 5)
+        );
         if (data.totalCount > 0 && trimmed.length >= 2) {
           historyTimer = setTimeout(() => {
             saveHistoryEntry({
@@ -503,6 +514,29 @@ export const UnifiedSearchBar: React.FC<UnifiedSearchBarProps> = ({
 
           {/* Results Viewport */}
           <div className="overflow-y-auto p-3 space-y-4 max-h-[460px]">
+            {/* Live Roblox Games Autocomplete Strip */}
+            {searchQuery.trim() && autocompleteSuggestions.length > 0 && (
+              <div className="pb-2 border-b border-neutral-100 dark:border-neutral-700/60">
+                <div className="px-2 mb-1.5 text-[10px] font-semibold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider flex items-center gap-1">
+                  <Sparkles className="w-3 h-3 text-[var(--moon-accent)]" />
+                  <span>Roblox Autocomplete</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 px-1">
+                  {autocompleteSuggestions.map((term) => (
+                    <button
+                      key={term}
+                      type="button"
+                      onClick={() => handleSelectSuggestion(term)}
+                      className="flex items-center gap-1.5 px-2.5 py-1 bg-neutral-100 dark:bg-neutral-700/60 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-xs text-neutral-700 dark:text-neutral-200 rounded-lg transition-colors"
+                    >
+                      <Search className="w-3 h-3 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
+                      <span>{term}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Matching History Strip while typing */}
             {searchQuery.trim() && (() => {
               const matchingHistory = searchHistory.filter(

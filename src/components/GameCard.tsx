@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Play, Heart, Bookmark, Users, ThumbsUp, Server, Sparkles } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Play, Heart, Bookmark, Users, ThumbsUp, Server, Sparkles, ArrowUpRight } from 'lucide-react';
 import { RobloxGame } from '../types/launcher';
 
 interface GameCardProps {
   game: RobloxGame;
+  index?: number;
   onOpenInApp?: (game: RobloxGame) => void;
   onLaunch: (game: RobloxGame) => void;
   onToggleFavorite: (gameId: string) => void;
@@ -13,6 +15,7 @@ interface GameCardProps {
 
 export const GameCard: React.FC<GameCardProps> = ({
   game,
+  index = 0,
   onOpenInApp,
   onLaunch,
   onToggleFavorite,
@@ -29,12 +32,21 @@ export const GameCard: React.FC<GameCardProps> = ({
   };
 
   return (
-    <div className="group relative flex flex-col justify-between p-3.5 bg-white dark:bg-[#282a2d] hover:bg-neutral-50/80 dark:hover:bg-[#303134] rounded-2xl border border-neutral-200 dark:border-neutral-800 transition-all hover:border-neutral-300 dark:hover:border-neutral-700 hover:shadow-md">
+    <motion.div
+      initial={{ opacity: 0, y: 14, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{
+        duration: 0.28,
+        delay: Math.min(index, 11) * 0.03,
+        ease: [0.16, 1, 0.3, 1],
+      }}
+      className="group relative flex flex-col justify-between p-3.5 bg-white dark:bg-[#282a2d] hover:bg-neutral-50/90 dark:hover:bg-[#303134] rounded-2xl border border-neutral-200 dark:border-neutral-800 transform-gpu transition-[transform,box-shadow,border-color,background-color] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-neutral-300 dark:hover:border-neutral-700 hover:shadow-lg"
+    >
       <div
         onClick={() => (onOpenInApp ? onOpenInApp(game) : onLaunch(game))}
         className="cursor-pointer"
       >
-        {/* Thumbnail Aspect Ratio 4:3 with Graceful Fallback */}
+        {/* Thumbnail Aspect Ratio 4:3 with Smooth Hover Zoom & Graceful Fallback */}
         <div className="relative aspect-4/3 w-full rounded-xl overflow-hidden bg-gradient-to-br from-neutral-100 to-neutral-200 dark:from-neutral-800 dark:to-neutral-900 mb-3">
           {game.thumbnail && !imageError ? (
             <img
@@ -42,10 +54,10 @@ export const GameCard: React.FC<GameCardProps> = ({
               alt={game.name}
               referrerPolicy="no-referrer"
               onError={() => setImageError(true)}
-              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+              className="w-full h-full object-cover transform-gpu transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
             />
           ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-[var(--moon-accent-soft)] via-[#34a853]/10 to-neutral-100 dark:to-neutral-800">
+            <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-[var(--moon-accent-soft)] via-[#34a853]/10 to-neutral-100 dark:to-neutral-800 transform-gpu transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105">
               <div className="w-12 h-12 rounded-xl bg-white/80 dark:bg-neutral-700/80 flex items-center justify-center mb-2 shadow-xs">
                 <Sparkles className="w-6 h-6 text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]" />
               </div>
@@ -57,6 +69,14 @@ export const GameCard: React.FC<GameCardProps> = ({
               </span>
             </div>
           )}
+
+          {/* Subtle Bottom Hover Scrim & Action Affordance */}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-end justify-between p-2.5">
+            <span className="text-[11px] font-semibold text-white/95 flex items-center gap-1 translate-y-1.5 group-hover:translate-y-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]">
+              <span>Inspect & Play</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </span>
+          </div>
 
           {(game.isPromoted || game.placeId === '120146302941738') && (
             <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg bg-[var(--moon-accent)] text-white text-[10px] font-bold tracking-wide shadow-sm">
@@ -71,7 +91,7 @@ export const GameCard: React.FC<GameCardProps> = ({
               onToggleFavorite(game.id);
             }}
             title={game.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
-            className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-black/40 hover:bg-black/70 backdrop-blur-md text-white transition-colors"
+            className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-black/45 hover:bg-black/75 backdrop-blur-md text-white transition-all duration-150 hover:scale-105 active:scale-95"
           >
             <Heart
               className={`w-4 h-4 ${
@@ -103,7 +123,7 @@ export const GameCard: React.FC<GameCardProps> = ({
             <span className="font-mono tabular-nums">{game.rating}%</span>
           </div>
           <span aria-hidden="true">·</span>
-          <span>{game.category}</span>
+          <span className="truncate">{game.category}</span>
         </div>
       </div>
 
@@ -146,6 +166,6 @@ export const GameCard: React.FC<GameCardProps> = ({
           <Server className="w-3.5 h-3.5" />
         </button>
       </div>
-    </div>
+    </motion.div>
   );
 };

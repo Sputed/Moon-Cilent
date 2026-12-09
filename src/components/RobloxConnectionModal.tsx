@@ -10,6 +10,7 @@ import {
   ExternalLink,
   ShieldCheck,
   AlertTriangle,
+  Code2,
 } from 'lucide-react';
 import { RobloxApiStatus, RobloxClientVersion } from '../types/launcher';
 import { fetchWindowsClientVersion } from '../utils/robloxApi';
@@ -22,6 +23,7 @@ interface RobloxConnectionModalProps {
   status: RobloxApiStatus | null;
   onRefreshStatus: () => void;
   isRefreshing: boolean;
+  onOpenAllApis?: () => void;
 }
 
 export const RobloxConnectionModal: React.FC<RobloxConnectionModalProps> = ({
@@ -30,6 +32,7 @@ export const RobloxConnectionModal: React.FC<RobloxConnectionModalProps> = ({
   status,
   onRefreshStatus,
   isRefreshing,
+  onOpenAllApis,
 }) => {
   const [testProtocolSuccess, setTestProtocolSuccess] = useState<boolean | null>(null);
   const [clientVersion, setClientVersion] = useState<RobloxClientVersion | null>(null);
@@ -256,12 +259,27 @@ export const RobloxConnectionModal: React.FC<RobloxConnectionModalProps> = ({
         </div>
 
         {/* Footer info */}
-        <div className="flex items-center justify-between pt-2 border-t border-neutral-200 dark:border-neutral-700 text-[11px] text-neutral-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-neutral-200 dark:border-neutral-700 text-[11px] text-neutral-400">
           <div className="flex items-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
             <span>Public REST + CDN Session Proxy</span>
           </div>
-          <span>Roblox Protocol v2.4</span>
+          <div className="flex items-center gap-2">
+            {onOpenAllApis && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAllApis();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] hover:opacity-90 rounded-lg transition-opacity"
+              >
+                <Code2 className="w-3.5 h-3.5" />
+                <span>Explore All 57+ Roblox APIs</span>
+              </button>
+            )}
+            <span>Roblox Protocol v2.4</span>
+          </div>
         </div>
       </div>
     </div>

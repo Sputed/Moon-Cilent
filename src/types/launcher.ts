@@ -163,5 +163,48 @@ export interface RobloxClientVersion {
   fetchedAt: number;
 }
 
+export interface RobloxFriend {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+  isVerified: boolean;
+  presence: 'Online' | 'Offline' | 'In Game' | 'In Studio';
+  lastLocation?: string;
+  placeId?: string | null;
+  gameId?: string | null;
+  note?: string;
+}
 
+export interface RobloxWebApiSite {
+  host: string;
+  category: string;
+  description: string;
+  docsUrl: string;
+  samplePath?: string;
+}
+
+export interface RobloxWebApiCatalogResponse {
+  sourceRepo: string;
+  syncedFromGitHub: boolean;
+  totalSites: number;
+  testableCount: number;
+  categories: string[];
+  sites: RobloxWebApiSite[];
+  openCloudDocsUrl: string;
+}
+
+export interface RobloxWebApiProbeResult {
+  ok: boolean;
+  status: number;
+  statusText?: string;
+  latencyMs: number;
+  host: string;
+  path: string;
+  url: string;
+  contentType?: string;
+  truncated?: boolean;
+  data?: any;
+  error?: string;
+}
 

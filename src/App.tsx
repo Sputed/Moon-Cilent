@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { MotionConfig } from 'motion/react';
 import { X, Loader2, Play } from 'lucide-react';
-import { RobloxGame, RobloxAccount, ServerInstance, RobloxUserSearchResult, RobloxApiStatus } from './types/launcher';
+import { RobloxFriend, RobloxGame, RobloxAccount, ServerInstance, RobloxUserSearchResult, RobloxApiStatus } from './types/launcher';
 import { INITIAL_GAMES, INITIAL_ACCOUNTS, PROMOTED_GAME_PLACE_ID } from './data/mockData';
 import { Header } from './components/Header';
 import { Sidebar, TabId } from './components/Sidebar';
 import { DiscoverView } from './components/DiscoverView';
+import { FriendsView } from './components/FriendsView';
 import { ServerBrowserView } from './components/ServerBrowserView';
 import { AccountView } from './components/AccountView';
 import { LaunchModal } from './components/LaunchModal';
@@ -15,6 +17,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { InAppGameView } from './components/InAppGameView';
 import { MoonOAuthModal } from './components/MoonOAuthModal';
 import { ClientTweaksView } from './components/ClientTweaksView';
+import { RobloxWebApisView } from './components/RobloxWebApisView';
 import {
   ClientTweaksSettings,
   loadClientTweaks,
@@ -26,11 +29,14 @@ import {
   fetchFullRobloxAccount,
   fetchRobloxApiStatus,
   lookupPlaceId,
+  fetchAccountRobloxFriends,
+  hydrateRobloxFriends,
   fetchMoonOAuthStatus,
   rotateMoonOAuthKeysApi,
   beginMoonOAuthFlow,
   fetchRobloxOAuthSession,
   logoutRobloxOAuth,
+  AccountFriendsResponse,
   MoonOAuthAuthRequest,
   MoonOAuthKeysInfo,
   RobloxOAuthSessionResponse,
@@ -107,6 +113,32 @@ export default function App() {
     }
     return [];
   });
+
+  // Per-account manually pinned Roblox friend IDs (supplementing official /users/:id/friends sync)
+  const [pinnedFriendsByAccount, setPinnedFriendsByAccount] = useState<Record<string, string[]>>(() => {
+    try {
+      const saved = localStorage.getItem('moon_client_friends_by_account');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return {};
+  });
+  const [friends, setFriends] = useState<RobloxFriend[]>([]);
+  const [syncedFriendIds, setSyncedFriendIds] = useState<string[]>([]);
+  const [friendsMeta, setFriendsMeta] = useState<Omit<AccountFriendsResponse, 'friends'>>({
+    userId: currentAccount.id,
+    totalFriendsCount: currentAccount.friendsCount ?? 0,
+    source: 'auth-required',
+    notice: null,
+    profileFriendsUrl: `https://www.roblox.com/users/${currentAccount.id}/friends`,
+  });
+  const [isLoadingFriends, setIsLoadingFriends] = useState(false);
 
   // Install app modal
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
@@ -280,6 +312,66 @@ export default function App() {
       setIsLiveLoading(false);
     }
   };
+
+  // Persist per-account pinned friends & fetch official Roblox friends for the active account
+  const refreshFriends = async (
+    targetAccount: RobloxAccount = currentAccount,
+    pinnedMap: Record<string, string[]> = pinnedFriendsByAccount
+  ) => {
+    const accId = String(targetAccount?.id || '').trim();
+    if (!/^\d+$/.test(accId)) {
+      setFriends([]);
+      setSyncedFriendIds([]);
+      setFriendsMeta({
+        userId: accId,
+        totalFriendsCount: 0,
+        source: 'unavailable',
+        notice: 'Active account does not have a numeric Roblox User ID.',
+        profileFriendsUrl: 'https://www.roblox.com/users/friends',
+      });
+      return;
+    }
+
+    setIsLoadingFriends(true);
+    try {
+      const extraIds = (pinnedMap[accId] || []).filter((id) => id !== accId);
+      const [accountFriendsRes, extraHydrated] = await Promise.all([
+        fetchAccountRobloxFriends(accId),
+        extraIds.length > 0 ? hydrateRobloxFriends(extraIds).catch(() => []) : Promise.resolve([]),
+      ]);
+
+      const mergedMap = new Map<string, RobloxFriend>();
+      for (const f of accountFriendsRes.friends || []) {
+        mergedMap.set(f.id, f);
+      }
+      for (const f of extraHydrated || []) {
+        if (!mergedMap.has(f.id)) mergedMap.set(f.id, f);
+      }
+
+      setSyncedFriendIds((accountFriendsRes.friends || []).map((f) => f.id));
+      setFriends(Array.from(mergedMap.values()));
+      setFriendsMeta({
+        userId: accountFriendsRes.userId,
+        totalFriendsCount: accountFriendsRes.totalFriendsCount,
+        source: accountFriendsRes.source,
+        notice: accountFriendsRes.notice,
+        profileFriendsUrl: accountFriendsRes.profileFriendsUrl,
+      });
+    } catch {
+      setFriends([]);
+    } finally {
+      setIsLoadingFriends(false);
+    }
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('moon_client_friends_by_account', JSON.stringify(pinnedFriendsByAccount));
+    } catch {
+      // Safe fallback
+    }
+    refreshFriends(currentAccount, pinnedFriendsByAccount);
+  }, [currentAccount.id, pinnedFriendsByAccount]);
 
   useEffect(() => {
     loadLiveGames('top-playing-now');
@@ -555,7 +647,53 @@ export default function App() {
     }
   };
 
+  // Per-account Friends List actions
+  const handleAddFriend = (user: {
+    id: string;
+    username: string;
+    displayName: string;
+    avatarUrl?: string;
+    hasVerifiedBadge?: boolean;
+  }) => {
+    const cleanId = String(user.id);
+    const accId = String(currentAccount.id);
+    const currentPinned = pinnedFriendsByAccount[accId] || [];
+    if (currentPinned.includes(cleanId) || friends.some((f) => f.id === cleanId)) {
+      showToast(`@${user.username} is already in @${currentAccount.username}'s Friends List.`);
+      return;
+    }
+    setPinnedFriendsByAccount((prev) => ({
+      ...prev,
+      [accId]: [cleanId, ...(prev[accId] || [])],
+    }));
+    showToast(`Added @${user.username} to @${currentAccount.username}'s Friends List!`);
+  };
+
+  const handleRemoveFriend = (friendId: string) => {
+    const accId = String(currentAccount.id);
+    const target = friends.find((f) => f.id === friendId);
+    setPinnedFriendsByAccount((prev) => ({
+      ...prev,
+      [accId]: (prev[accId] || []).filter((id) => id !== friendId),
+    }));
+    setFriends((prev) => prev.filter((f) => f.id !== friendId));
+    showToast(
+      target ? `Removed @${target.username} from pinned friends.` : 'Removed pinned friend.'
+    );
+  };
+
+  const handleInspectFriendProfile = async (friend: RobloxFriend) => {
+    await handleSelectSearchedUser({
+      id: friend.id,
+      username: friend.username,
+      displayName: friend.displayName,
+      hasVerifiedBadge: friend.isVerified,
+      avatarUrl: friend.avatarUrl,
+    });
+  };
+
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen bg-[#f8f9fa] dark:bg-[#202124] text-neutral-900 dark:text-neutral-100 flex flex-col font-sans transition-colors selection:bg-[var(--moon-accent)] selection:text-white">
       {/* Non-intrusive Offline Banner when disconnected */}
       <OfflineIndicator />
@@ -602,6 +740,8 @@ export default function App() {
           isOpenMobile={isMobileSidebarOpen}
           onCloseMobile={() => setIsMobileSidebarOpen(false)}
           onQuickLaunchPlaceId={() => handlePromptPlaceId()}
+          friendsCount={friendsMeta.totalFriendsCount || friends.length}
+          onlineFriendsCount={friends.filter((f) => f.presence !== 'Offline').length}
         />
 
         {/* Viewport Content Area */}
@@ -631,6 +771,37 @@ export default function App() {
               isLiveLoading={isLiveLoading}
               activeFilter={activeFilter}
               onOpenConnectionModal={() => setIsConnectionModalOpen(true)}
+              currentAccount={currentAccount}
+              friends={friends}
+              totalFriendsCount={friendsMeta.totalFriendsCount}
+              friendsSource={friendsMeta.source}
+              profileFriendsUrl={friendsMeta.profileFriendsUrl}
+              isLoadingFriends={isLoadingFriends}
+              onRefreshFriends={() => refreshFriends()}
+              onOpenFriendsTab={() => {
+                setActiveTab('friends');
+                setSearchQuery('');
+              }}
+              onInspectFriend={handleInspectFriendProfile}
+              onJoinFriendGame={resolveAndLaunchPlaceId}
+            />
+          )}
+
+          {activeTab === 'friends' && (
+            <FriendsView
+              currentAccount={currentAccount}
+              friends={friends}
+              syncedFriendIds={syncedFriendIds}
+              totalFriendsCount={friendsMeta.totalFriendsCount}
+              friendsSource={friendsMeta.source}
+              friendsNotice={friendsMeta.notice}
+              profileFriendsUrl={friendsMeta.profileFriendsUrl}
+              isLoadingFriends={isLoadingFriends}
+              onRefreshFriends={() => refreshFriends()}
+              onAddFriend={handleAddFriend}
+              onRemoveFriend={handleRemoveFriend}
+              onInspectProfile={handleInspectFriendProfile}
+              onJoinFriendGame={resolveAndLaunchPlaceId}
             />
           )}
 
@@ -664,6 +835,10 @@ export default function App() {
               onJoinServerInstance={handleJoinServerInstance}
               onJoinCustomJobId={handleJoinCustomJobId}
             />
+          )}
+
+          {activeTab === 'apis' && (
+            <RobloxWebApisView onNotify={showToast} />
           )}
 
           {activeTab === 'tweaks' && (
@@ -813,6 +988,11 @@ export default function App() {
         status={apiStatus}
         onRefreshStatus={refreshApiStatus}
         isRefreshing={isRefreshingStatus}
+        onOpenAllApis={() => {
+          setIsConnectionModalOpen(false);
+          setActiveTab('apis');
+          setSearchQuery('');
+        }}
       />
 
       {/* Official App Install Modal */}
@@ -845,5 +1025,6 @@ export default function App() {
         }}
       />
     </div>
+    </MotionConfig>
   );
 }

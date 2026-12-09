@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Compass,
   Globe2,
@@ -10,11 +11,13 @@ import {
   Sliders,
   PlusCircle,
   X,
+  Users,
+  Code2,
 } from 'lucide-react';
 import { MoonLogo } from './MoonLogo';
 import { RobloxGame } from '../types/launcher';
 
-export type TabId = 'discover' | 'game' | 'servers' | 'account' | 'tweaks';
+export type TabId = 'discover' | 'game' | 'friends' | 'servers' | 'apis' | 'account' | 'tweaks';
 
 interface SidebarProps {
   activeTab: TabId;
@@ -29,7 +32,16 @@ interface SidebarProps {
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
   onQuickLaunchPlaceId?: () => void;
+  friendsCount?: number;
+  onlineFriendsCount?: number;
 }
+
+const NAV_SPRING = {
+  type: 'spring' as const,
+  stiffness: 420,
+  damping: 32,
+  mass: 0.8,
+};
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
@@ -44,6 +56,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpenMobile = false,
   onCloseMobile,
   onQuickLaunchPlaceId,
+  friendsCount = 0,
+  onlineFriendsCount = 0,
 }) => {
   const navItems: {
     id: TabId;
@@ -56,7 +70,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
     ...(selectedGameName
       ? [{ id: 'game' as TabId, label: selectedGameName, icon: Gamepad2, iconUrl: selectedGameIconUrl }]
       : []),
+    {
+      id: 'friends',
+      label: 'Friends List',
+      icon: Users,
+      badge:
+        onlineFriendsCount > 0
+          ? `${onlineFriendsCount} active`
+          : friendsCount > 0
+          ? `${friendsCount}`
+          : undefined,
+    },
     { id: 'servers', label: 'Live Server Browser', icon: Globe2 },
+    { id: 'apis', label: 'Roblox Web APIs', icon: Code2, badge: '57 sites' },
     { id: 'tweaks', label: 'Client Tweaks & Ajar', icon: Sliders },
     { id: 'account', label: 'Roblox Account System', icon: UserCheck, badge: `@${activeUsername}` },
   ];
@@ -66,82 +92,119 @@ export const Sidebar: React.FC<SidebarProps> = ({
     onCloseMobile?.();
   };
 
-  const sidebarContent = (isDrawer: boolean) => (
-    <div className="flex flex-col justify-between h-full">
-      <div className="space-y-5">
-        {/* Primary Navigation */}
-        <div className="space-y-1">
-          <div className="px-3 py-2 flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-neutral-400 dark:text-neutral-500 tracking-wider uppercase">
-              Moon Client
-            </span>
-            {isDrawer && onCloseMobile && (
-              <button
-                type="button"
-                onClick={onCloseMobile}
-                aria-label="Close navigation menu"
-                className="p-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 rounded-lg"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
+  const sidebarContent = (isDrawer: boolean) => {
+    const scope = isDrawer ? 'mobile' : 'desktop';
 
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => handleSelect(item.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
-                  isActive
-                    ? 'bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] shadow-xs font-semibold'
-                    : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-[#303134]'
-                }`}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  {item.iconUrl ? (
-                    <img
-                      src={item.iconUrl}
-                      alt={item.label}
-                      referrerPolicy="no-referrer"
-                      className="w-4 h-4 rounded object-cover shrink-0 bg-neutral-200 dark:bg-neutral-700"
-                    />
-                  ) : (
-                    <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive
-                          ? 'text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)]'
-                          : 'text-neutral-500 dark:text-neutral-400'
-                      }`}
+    return (
+      <div className="flex flex-col justify-between h-full">
+        <div className="space-y-5">
+          {/* Primary Navigation */}
+          <div className="space-y-1">
+            <div className="px-3 py-2 flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-neutral-400 dark:text-neutral-500 tracking-wider uppercase">
+                Moon Client
+              </span>
+              {isDrawer && onCloseMobile && (
+                <button
+                  type="button"
+                  onClick={onCloseMobile}
+                  aria-label="Close navigation menu"
+                  className="p-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 rounded-lg"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <motion.button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelect(item.id)}
+                  whileHover={{ x: isActive ? 0 : 3 }}
+                  whileTap={{ scale: 0.98 }}
+                  transition={NAV_SPRING}
+                  className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium overflow-hidden transition-colors ${
+                    isActive
+                      ? 'text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] font-semibold'
+                      : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100/80 dark:hover:bg-[#303134]/80'
+                  }`}
+                >
+                  {/* Animated Spring Active Background + Glow */}
+                  {isActive && (
+                    <motion.span
+                      layoutId={`sidebar-active-bg-${scope}`}
+                      transition={NAV_SPRING}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-xl bg-[var(--moon-accent-tint)] dark:bg-[var(--moon-accent-soft)] border border-[var(--moon-accent)]/25 dark:border-[var(--moon-accent-light)]/25 shadow-[0_0_18px_-4px_var(--moon-accent)]"
                     />
                   )}
-                  <span className="truncate">{item.label}</span>
-                </div>
-                {item.badge && (
-                  <span className="text-[10px] font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded truncate max-w-[85px] shrink-0">
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
 
-          {onQuickLaunchPlaceId && (
-            <button
-              type="button"
-              onClick={() => {
-                onCloseMobile?.();
-                onQuickLaunchPlaceId();
-              }}
-              className="xl:hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] hover:bg-[var(--moon-accent-tint)] dark:hover:bg-[var(--moon-accent-soft)] transition-all"
-            >
-              <PlusCircle className="w-4 h-4 shrink-0" />
-              <span>Direct Place ID</span>
-            </button>
-          )}
-        </div>
+                  {/* Animated Spring Left Indicator Bar with Glow */}
+                  {isActive && (
+                    <motion.span
+                      layoutId={`sidebar-active-bar-${scope}`}
+                      transition={NAV_SPRING}
+                      aria-hidden="true"
+                      className="absolute left-1 top-2 bottom-2 w-1 rounded-full bg-[var(--moon-accent)] dark:bg-[var(--moon-accent-light)] shadow-[0_0_10px_var(--moon-accent)]"
+                    />
+                  )}
+
+                  <div className="relative z-10 flex items-center gap-3 min-w-0">
+                    <motion.div
+                      animate={{ scale: isActive ? 1.08 : 1 }}
+                      transition={NAV_SPRING}
+                      className="shrink-0 flex items-center justify-center"
+                    >
+                      {item.iconUrl ? (
+                        <img
+                          src={item.iconUrl}
+                          alt={item.label}
+                          referrerPolicy="no-referrer"
+                          className="w-4 h-4 rounded object-cover shrink-0 bg-neutral-200 dark:bg-neutral-700"
+                        />
+                      ) : (
+                        <Icon
+                          className={`w-4 h-4 shrink-0 transition-colors ${
+                            isActive
+                              ? 'text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] drop-shadow-[0_0_6px_var(--moon-accent)]'
+                              : 'text-neutral-500 dark:text-neutral-400'
+                          }`}
+                        />
+                      )}
+                    </motion.div>
+                    <span className="truncate">{item.label}</span>
+                  </div>
+
+                  {item.badge && (
+                    <span className="relative z-10 text-[10px] font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded truncate max-w-[85px] shrink-0">
+                      {item.badge}
+                    </span>
+                  )}
+                </motion.button>
+              );
+            })}
+
+            {onQuickLaunchPlaceId && (
+              <motion.button
+                type="button"
+                whileHover={{ x: 3 }}
+                whileTap={{ scale: 0.98 }}
+                transition={NAV_SPRING}
+                onClick={() => {
+                  onCloseMobile?.();
+                  onQuickLaunchPlaceId();
+                }}
+                className="xl:hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-[var(--moon-accent)] dark:text-[var(--moon-accent-light)] hover:bg-[var(--moon-accent-tint)] dark:hover:bg-[var(--moon-accent-soft)] transition-colors"
+              >
+                <PlusCircle className="w-4 h-4 shrink-0" />
+                <span>Direct Place ID</span>
+              </motion.button>
+            )}
+          </div>
 
         {/* Bookmarked / Pinned Games Section */}
         <div className="space-y-1.5 pt-3 border-t border-neutral-100 dark:border-neutral-800/80">
@@ -160,11 +223,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {bookmarkedGames.map((game) => {
                 const isSelected = activeTab === 'game' && selectedGamePlaceId === game.placeId;
                 return (
-                  <div
+                  <motion.div
                     key={game.placeId}
-                    className={`group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer ${
+                    whileHover={{ x: 2 }}
+                    whileTap={{ scale: 0.985 }}
+                    transition={NAV_SPRING}
+                    className={`group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/50'
+                        ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/50 shadow-[0_0_12px_-4px_rgba(245,158,11,0.45)]'
                         : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-[#303134]'
                     }`}
                     onClick={() => {
@@ -204,7 +270,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     >
                       <X className="w-3 h-3" />
                     </button>
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>
@@ -256,8 +322,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </p>
         </div>
       </div>
-    </div>
-  );
+      </div>
+    );
+  };
 
   return (
     <>
@@ -267,18 +334,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </aside>
 
       {/* Mobile / Tablet Slide-Over Drawer */}
-      {isOpenMobile && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div
-            className="fixed inset-0 bg-black/55 backdrop-blur-xs"
-            onClick={onCloseMobile}
-            aria-hidden="true"
-          />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full flex flex-col border-r border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#202124] p-3 overflow-y-auto shadow-2xl">
-            {sidebarContent(true)}
-          </aside>
-        </div>
-      )}
+      <AnimatePresence>
+        {isOpenMobile && (
+          <div className="lg:hidden fixed inset-0 z-50 flex">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 bg-black/55 backdrop-blur-xs"
+              onClick={onCloseMobile}
+              aria-hidden="true"
+            />
+            <motion.aside
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+              className="relative z-10 w-72 max-w-[85vw] h-full flex flex-col border-r border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#202124] p-3 overflow-y-auto shadow-2xl"
+            >
+              {sidebarContent(true)}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
     </>
   );
 };

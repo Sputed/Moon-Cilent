@@ -184,7 +184,7 @@ export const INITIAL_ACCOUNTS: RobloxAccount[] = [
     lastActive: 'Offline',
   },
   {
-    id: '80544',
+    id: '80254',
     username: 'Stickmasterluke',
     displayName: 'Stickmasterluke',
     avatarUrl: 'https://tr.rbxcdn.com/30DAY-AvatarHeadshot-36D8163539150917EEFFC2CF68798C51-Png/150/150/AvatarHeadshot/Png/noFilter',

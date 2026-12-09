@@ -380,3 +380,100 @@ export async function logoutRobloxOAuth(): Promise<void> {
     }),
   });
 }
+
+export interface AccountFriendsResponse {
+  userId: string;
+  totalFriendsCount: number;
+  source: 'roblox-friends-api' | 'auth-required' | 'unavailable';
+  notice: string | null;
+  profileFriendsUrl: string;
+  friends: import('../types/launcher').RobloxFriend[];
+}
+
+export async function fetchAccountRobloxFriends(
+  userId: string
+): Promise<AccountFriendsResponse> {
+  const res = await fetch(`/api/roblox/users/${encodeURIComponent(userId)}/friends`);
+  if (!res.ok) {
+    throw new Error('Failed to fetch Roblox friends for this account');
+  }
+  return await res.json();
+}
+
+export async function hydrateRobloxFriends(
+  userIds: string[]
+): Promise<import('../types/launcher').RobloxFriend[]> {
+  if (!userIds || userIds.length === 0) return [];
+  const res = await fetch('/api/roblox/friends/hydrate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userIds }),
+  });
+  if (!res.ok) {
+    throw new Error('Failed to refresh friends presence');
+  }
+  const data = (await res.json()) as {
+    friends?: import('../types/launcher').RobloxFriend[];
+  };
+  return data.friends || [];
+}
+
+export async function searchRobloxUsers(query: string): Promise<
+  (import('../types/launcher').RobloxUserSearchResult & {
+    presence?: 'Online' | 'Offline' | 'In Game' | 'In Studio';
+    placeId?: string | null;
+  })[]
+> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const res = await fetch(`/api/roblox/users/search?q=${encodeURIComponent(trimmed)}`);
+  if (!res.ok) return [];
+  const data = (await res.json()) as { users?: any[] };
+  return data.users || [];
+}
+
+export async function fetchRobloxWebApisCatalog(
+  refresh: boolean = false
+): Promise<import('../types/launcher').RobloxWebApiCatalogResponse> {
+  const res = await fetch(`/api/roblox/web-apis/catalog${refresh ? '?refresh=1' : ''}`);
+  if (!res.ok) {
+    throw new Error('Failed to load Roblox Web APIs catalog');
+  }
+  return await res.json();
+}
+
+export async function probeRobloxWebApi(
+  host: string,
+  path: string
+): Promise<import('../types/launcher').RobloxWebApiProbeResult> {
+  const params = new URLSearchParams({ host, path });
+  const res = await fetch(`/api/roblox/web-apis/probe?${params.toString()}`);
+  const data = await res.json().catch(() => null);
+  if (!data) {
+    throw new Error('Failed to probe Roblox API endpoint');
+  }
+  return data;
+}
+
+export async function fetchRobloxWebApisHealth(): Promise<{
+  testedAt: number;
+  results: { host: string; status: 'operational' | 'degraded'; statusCode: number; latencyMs: number }[];
+}> {
+  const res = await fetch('/api/roblox/web-apis/health');
+  if (!res.ok) throw new Error('Health probe failed');
+  return await res.json();
+}
+
+export async function fetchGamesAutocomplete(query: string): Promise<{ searchQuery: string }[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  try {
+    const res = await fetch(`/api/roblox/games/autocomplete?q=${encodeURIComponent(trimmed)}`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { entries?: any[] };
+    return data.entries || [];
+  } catch {
+    return [];
+  }
+}
+

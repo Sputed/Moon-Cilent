@@ -6,6 +6,11 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { registerMoonOAuthServer } from './server/moonOAuthServer.ts';
 import { registerAuthJsMoon } from './server/authJsRoblox.ts';
+import {
+  ROBLOX_WEB_API_SITES,
+  ALLOWED_ROBLOX_API_HOSTS,
+  type RobloxWebApiSite,
+} from './server/robloxWebApisCatalog.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1406,6 +1411,334 @@ app.get('/api/roblox/users/full', async (req: Request, res: Response) => {
   }
 });
 
+async function hydrateFriendsByIds(rawUserIds: number[], fallbackUsers?: Map<number, any>) {
+  const userIds = Array.from(new Set(rawUserIds.filter((n) => Number.isInteger(n) && n > 0))).slice(0, 50);
+  if (userIds.length === 0) return [];
+
+  const [usersRes, thumbsRes, presenceRes] = await Promise.all([
+    fallbackUsers && fallbackUsers.size >= userIds.length
+      ? Promise.resolve(null)
+      : fetch('https://users.roblox.com/v1/users', {
+          method: 'POST',
+          headers: { ...ROBLOX_HEADERS, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userIds, excludeBannedUsers: false }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+    fetch(
+      `https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${userIds.join(',')}&size=150x150&format=Png&isCircular=false`,
+      { headers: ROBLOX_HEADERS }
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null),
+    fetch('https://presence.roblox.com/v1/presence/users', {
+      method: 'POST',
+      headers: { ...ROBLOX_HEADERS, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userIds }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null),
+  ]);
+
+  const userMap = new Map<number, any>(fallbackUsers || []);
+  for (const u of (usersRes as any)?.data || []) {
+    if (u?.id) userMap.set(Number(u.id), u);
+  }
+
+  const thumbMap = new Map<number, string>();
+  for (const t of (thumbsRes as any)?.data || []) {
+    if (t?.targetId && t?.imageUrl) thumbMap.set(Number(t.targetId), t.imageUrl);
+  }
+
+  const presenceMap = new Map<number, any>();
+  const activeUniverseIds: number[] = [];
+  for (const p of (presenceRes as any)?.userPresences || []) {
+    if (p?.userId) {
+      presenceMap.set(Number(p.userId), p);
+      if (p.universeId) activeUniverseIds.push(Number(p.universeId));
+    }
+  }
+
+  const gameNamesMap = new Map<number, string>();
+  if (activeUniverseIds.length > 0) {
+    const uniqUniv = Array.from(new Set(activeUniverseIds)).slice(0, 25);
+    const gamesMap = await fetchGameDetailsMap(uniqUniv);
+    for (const uid of uniqUniv) {
+      if (gamesMap[uid]?.name) gameNamesMap.set(uid, gamesMap[uid].name);
+    }
+  }
+
+  const presenceRank: Record<string, number> = {
+    'In Game': 0,
+    'In Studio': 1,
+    Online: 2,
+    Offline: 3,
+  };
+
+  return userIds
+    .map((uid) => {
+      const u = userMap.get(uid);
+      if (!u) return null;
+      const p = presenceMap.get(uid);
+      const pType = Number(p?.userPresenceType ?? 0);
+      let presence: 'Online' | 'Offline' | 'In Game' | 'In Studio' = 'Offline';
+      if (pType === 1) presence = 'Online';
+      else if (pType === 2) presence = 'In Game';
+      else if (pType === 3) presence = 'In Studio';
+
+      const universeId = p?.universeId ? Number(p.universeId) : null;
+      const resolvedGameName = universeId ? gameNamesMap.get(universeId) : undefined;
+      const placeId = p?.rootPlaceId || p?.placeId || null;
+
+      return {
+        id: String(uid),
+        username: u.name,
+        displayName: u.displayName || u.name,
+        avatarUrl: thumbMap.get(uid) || '',
+        isVerified: !!u.hasVerifiedBadge,
+        presence,
+        lastLocation:
+          resolvedGameName ||
+          (p?.lastLocation && p.lastLocation !== 'Website' ? p.lastLocation : undefined),
+        placeId: placeId ? String(placeId) : null,
+        gameId: p?.gameId || null,
+      };
+    })
+    .filter(Boolean)
+    .sort((a: any, b: any) => {
+      const rankDiff = (presenceRank[a.presence] ?? 4) - (presenceRank[b.presence] ?? 4);
+      if (rankDiff !== 0) return rankDiff;
+      return a.displayName.localeCompare(b.displayName);
+    });
+}
+
+/**
+ * GET /api/roblox/users/:userId/friends
+ * Fetches the official Roblox friends list for the selected account
+ */
+app.get('/api/roblox/users/:userId/friends', async (req: Request, res: Response) => {
+  const userId = String(req.params.userId || '').trim();
+  if (!/^\d+$/.test(userId)) {
+    return res.status(400).json({ error: 'Valid numeric Roblox userId is required' });
+  }
+
+  const profileFriendsUrl = `https://www.roblox.com/users/${encodeURIComponent(userId)}/friends`;
+  const robloxCookie = process.env.ROBLOX_COOKIE?.trim();
+  const cacheKey = `account_friends_${userId}_${robloxCookie ? 'auth' : 'pub'}`;
+  const cached = getCached(cacheKey);
+  if (cached) return res.json(cached);
+
+  try {
+    const authHeaders: Record<string, string> = { ...ROBLOX_HEADERS };
+    if (robloxCookie) {
+      authHeaders.Cookie = robloxCookie.startsWith('.ROBLOSECURITY=')
+        ? robloxCookie
+        : `.ROBLOSECURITY=${robloxCookie}`;
+    }
+
+    const [countRes, friendsRes] = await Promise.all([
+      fetch(`https://friends.roblox.com/v1/users/${encodeURIComponent(userId)}/friends/count`, {
+        headers: authHeaders,
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch(`https://friends.roblox.com/v1/users/${encodeURIComponent(userId)}/friends?limit=50`, {
+        headers: authHeaders,
+      }).catch(() => null),
+    ]);
+
+    const totalFriendsCount = Number((countRes as any)?.count ?? 0);
+
+    if (friendsRes && friendsRes.ok) {
+      const json = (await friendsRes.json().catch(() => null)) as { data?: any[] } | null;
+      const rawFriends = Array.isArray(json?.data) ? json.data : [];
+      const fallbackUsers = new Map<number, any>();
+      const friendIds: number[] = [];
+
+      for (const f of rawFriends) {
+        if (f?.id) {
+          const fid = Number(f.id);
+          friendIds.push(fid);
+          fallbackUsers.set(fid, f);
+        }
+      }
+
+      const hydrated = await hydrateFriendsByIds(friendIds, fallbackUsers);
+      const payload = {
+        userId,
+        totalFriendsCount: Math.max(totalFriendsCount, hydrated.length),
+        source: 'roblox-friends-api' as const,
+        notice: null as string | null,
+        profileFriendsUrl,
+        friends: hydrated,
+      };
+      setCached(cacheKey, payload, 60);
+      return res.json(payload);
+    }
+
+    const statusCode = friendsRes?.status || 403;
+    const payload = {
+      userId,
+      totalFriendsCount,
+      source: statusCode === 401 || statusCode === 403 ? ('auth-required' as const) : ('unavailable' as const),
+      notice:
+        statusCode === 401 || statusCode === 403
+          ? `Roblox Friends API returned HTTP ${statusCode}. Roblox requires an authenticated server ROBLOX_COOKIE session to read user friends lists automatically.`
+          : `Roblox Friends API temporarily returned HTTP ${statusCode}.`,
+      profileFriendsUrl,
+      friends: [],
+    };
+    setCached(cacheKey, payload, 45);
+    return res.json(payload);
+  } catch (err: any) {
+    console.error('Account friends fetch error:', err);
+    res.status(500).json({ error: err.message || 'Failed to fetch account friends from Roblox' });
+  }
+});
+
+/**
+ * POST /api/roblox/friends/hydrate
+ * Batch-hydrates Roblox friend profiles, headshots, and live presence status
+ */
+app.post('/api/roblox/friends/hydrate', async (req: Request, res: Response) => {
+  try {
+    const rawIds: any[] = Array.isArray(req.body?.userIds) ? req.body.userIds : [];
+    const userIds = Array.from(
+      new Set(
+        rawIds
+          .map((id) => Number(String(id).trim()))
+          .filter((n) => Number.isInteger(n) && n > 0)
+      )
+    ).slice(0, 50);
+
+    if (userIds.length === 0) {
+      return res.json({ friends: [] });
+    }
+
+    const cacheKey = `friends_hydrate_${userIds.slice().sort((a, b) => a - b).join(',')}`;
+    const cached = getCached(cacheKey);
+    if (cached) return res.json(cached);
+
+    const friends = await hydrateFriendsByIds(userIds);
+    const result = { friends };
+    setCached(cacheKey, result, 30);
+    res.json(result);
+  } catch (err: any) {
+    console.error('Friends hydrate error:', err);
+    res.status(500).json({ error: err.message || 'Failed to hydrate friends list' });
+  }
+});
+
+/**
+ * GET /api/roblox/users/search?q=...
+ * Real-time Roblox user search by username, display name, User ID, or profile URL
+ */
+app.get('/api/roblox/users/search', async (req: Request, res: Response) => {
+  const rawQuery = ((req.query.q as string) || '').trim();
+  if (!rawQuery) return res.json({ users: [] });
+
+  const cacheKey = `users_search_${rawQuery.toLowerCase()}`;
+  const cached = getCached(cacheKey);
+  if (cached) return res.json(cached);
+
+  try {
+    const idMatch = rawQuery.match(/roblox\.com\/users\/(\d+)/i) || rawQuery.match(/^(\d+)$/);
+    let rawUsers: any[] = [];
+
+    if (idMatch?.[1]) {
+      const uidRes = await fetch(`https://users.roblox.com/v1/users/${encodeURIComponent(idMatch[1])}`, {
+        headers: ROBLOX_HEADERS,
+      });
+      if (uidRes.ok) {
+        const u = await uidRes.json();
+        if (u?.id) rawUsers = [u];
+      }
+    } else {
+      const cleanKw = rawQuery.replace(/^@+/, '');
+      const [exactRes, searchRes] = await Promise.all([
+        fetch('https://users.roblox.com/v1/usernames/users', {
+          method: 'POST',
+          headers: { ...ROBLOX_HEADERS, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usernames: [cleanKw], excludeBannedUsers: false }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch(
+          `https://users.roblox.com/v1/users/search?keyword=${encodeURIComponent(cleanKw)}&limit=10`,
+          { headers: ROBLOX_HEADERS }
+        )
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
+
+      const dedup = new Map<number, any>();
+      for (const u of (exactRes as any)?.data || []) {
+        if (u?.id) dedup.set(Number(u.id), u);
+      }
+      for (const u of (searchRes as any)?.data || []) {
+        if (u?.id && !dedup.has(Number(u.id))) dedup.set(Number(u.id), u);
+      }
+      rawUsers = Array.from(dedup.values());
+    }
+
+    const ids = rawUsers.map((u) => Number(u.id)).filter((n) => Number.isInteger(n) && n > 0);
+    const thumbMap = new Map<number, string>();
+    const presenceMap = new Map<number, any>();
+
+    if (ids.length > 0) {
+      const [thumbsRes, presRes] = await Promise.all([
+        fetch(
+          `https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${ids.join(',')}&size=150x150&format=Png&isCircular=false`,
+          { headers: ROBLOX_HEADERS }
+        )
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch('https://presence.roblox.com/v1/presence/users', {
+          method: 'POST',
+          headers: { ...ROBLOX_HEADERS, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userIds: ids }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
+
+      for (const t of (thumbsRes as any)?.data || []) {
+        if (t?.targetId && t?.imageUrl) thumbMap.set(Number(t.targetId), t.imageUrl);
+      }
+      for (const p of (presRes as any)?.userPresences || []) {
+        if (p?.userId) presenceMap.set(Number(p.userId), p);
+      }
+    }
+
+    const users = rawUsers.slice(0, 12).map((u) => {
+      const uid = Number(u.id);
+      const p = presenceMap.get(uid);
+      const pType = Number(p?.userPresenceType ?? 0);
+      let presence: 'Online' | 'Offline' | 'In Game' | 'In Studio' = 'Offline';
+      if (pType === 1) presence = 'Online';
+      else if (pType === 2) presence = 'In Game';
+      else if (pType === 3) presence = 'In Studio';
+
+      return {
+        id: String(uid),
+        username: u.name,
+        displayName: u.displayName || u.name,
+        hasVerifiedBadge: !!u.hasVerifiedBadge,
+        avatarUrl: thumbMap.get(uid) || '',
+        presence,
+        placeId: p?.rootPlaceId || p?.placeId ? String(p.rootPlaceId || p.placeId) : null,
+      };
+    });
+
+    const payload = { users };
+    setCached(cacheKey, payload, 45);
+    res.json(payload);
+  } catch (err: any) {
+    console.error('User search error:', err);
+    res.status(500).json({ error: err.message || 'Failed to search Roblox users' });
+  }
+});
+
 /**
  * GET /api/roblox/client/version
  * Fetches official Windows Roblox Player & Studio versions from clientsettings.roblox.com
@@ -1636,6 +1969,231 @@ app.get('/api/roblox/cloud/users/:userId', async (req: Request, res: Response) =
     res.status(cloudRes.status).json(body);
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Open Cloud proxy error' });
+  }
+});
+
+/**
+ * GET /api/roblox/web-apis/catalog
+ * Complete directory of Roblox Web API domains from matthewdean/roblox-web-apis
+ */
+app.get('/api/roblox/web-apis/catalog', async (req: Request, res: Response) => {
+  const forceRefresh = req.query.refresh === '1';
+  const cacheKey = 'roblox_web_apis_catalog_v1';
+  if (!forceRefresh) {
+    const cached = getCached(cacheKey);
+    if (cached) return res.json(cached);
+  }
+
+  let sites: RobloxWebApiSite[] = [...ROBLOX_WEB_API_SITES];
+  let syncedFromGitHub = false;
+
+  try {
+    const readmeRes = await fetch(
+      'https://raw.githubusercontent.com/matthewdean/roblox-web-apis/master/README.md',
+      { headers: { 'User-Agent': 'MoonClient-Windows/1.0' }, signal: AbortSignal.timeout(4000) }
+    );
+    if (readmeRes.ok) {
+      const md = await readmeRes.text();
+      const rows = [
+        ...md.matchAll(
+          /^\|\s*(?:\[([^\]]+)\]\(([^)]+)\)|([a-z0-9.-]+\.roblox\.com))\s*\|\s*(.*?)\s*\|$/gm
+        ),
+      ];
+      if (rows.length > 0) {
+        syncedFromGitHub = true;
+        const existingMap = new Map(sites.map((s) => [s.host.toLowerCase(), s]));
+        for (const row of rows) {
+          const host = String(row[1] || row[3] || '').trim().toLowerCase();
+          const docsUrl = String(row[2] || '').trim();
+          const desc = String(row[4] || '').trim();
+          if (!host) continue;
+          const prev = existingMap.get(host);
+          if (prev) {
+            if (docsUrl && !prev.docsUrl) prev.docsUrl = docsUrl;
+            if (desc && !prev.description) prev.description = desc;
+          } else {
+            ALLOWED_ROBLOX_API_HOSTS.add(host);
+            sites.push({
+              host,
+              category: 'Client, Setup & Telemetry',
+              description: desc || 'Roblox Web API domain.',
+              docsUrl,
+            });
+          }
+        }
+      }
+    }
+  } catch {
+    // Use built-in synced catalog if GitHub raw fetch times out
+  }
+
+  const categories = Array.from(new Set(sites.map((s) => s.category)));
+  const payload = {
+    sourceRepo: 'https://github.com/matthewdean/roblox-web-apis',
+    syncedFromGitHub,
+    totalSites: sites.length,
+    testableCount: sites.filter((s) => Boolean(s.samplePath)).length,
+    categories,
+    sites,
+    openCloudDocsUrl: 'https://create.roblox.com/docs/cloud',
+  };
+
+  setCached(cacheKey, payload, 1800);
+  res.json(payload);
+});
+
+/**
+ * GET /api/roblox/web-apis/probe?host=...&path=...
+ * Allowlisted live GET inspector across all verified Roblox API domains
+ */
+app.get('/api/roblox/web-apis/probe', async (req: Request, res: Response) => {
+  const host = String(req.query.host || '').trim().toLowerCase();
+  const rawPath = String(req.query.path || '/').trim();
+
+  if (!host || !ALLOWED_ROBLOX_API_HOSTS.has(host)) {
+    return res.status(400).json({
+      error: 'Host is not in the verified Roblox Web APIs allowlist',
+    });
+  }
+
+  const normalizedPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
+  if (normalizedPath.includes('..') || normalizedPath.includes('@') || /^\/\/+/i.test(normalizedPath)) {
+    return res.status(400).json({ error: 'Invalid API endpoint path' });
+  }
+
+  const targetUrl = `https://${host}${normalizedPath}`;
+  const start = Date.now();
+
+  try {
+    const reqHeaders: Record<string, string> = {
+      ...ROBLOX_HEADERS,
+      Accept: 'application/json, text/plain;q=0.9, */*;q=0.8',
+    };
+    const robloxCookie = process.env.ROBLOX_COOKIE?.trim();
+    if (robloxCookie) {
+      reqHeaders.Cookie = robloxCookie.startsWith('.ROBLOSECURITY=')
+        ? robloxCookie
+        : `.ROBLOSECURITY=${robloxCookie}`;
+    }
+    const apiKey = process.env.ROBLOX_OPEN_CLOUD_API_KEY?.trim();
+    if (apiKey && host === 'apis.roblox.com' && normalizedPath.startsWith('/cloud/')) {
+      reqHeaders['x-api-key'] = apiKey;
+    }
+
+    const upstream = await fetch(targetUrl, {
+      method: 'GET',
+      headers: reqHeaders,
+      signal: AbortSignal.timeout(6500),
+    });
+
+    const latencyMs = Date.now() - start;
+    const contentType = upstream.headers.get('content-type') || 'text/plain';
+    const rawText = await upstream.text();
+    const truncated = rawText.length > 65536;
+    const clippedText = truncated ? rawText.slice(0, 65536) : rawText;
+
+    let parsedJson: any = null;
+    if (contentType.includes('application/json') || clippedText.trim().startsWith('{') || clippedText.trim().startsWith('[')) {
+      try {
+        parsedJson = JSON.parse(clippedText);
+      } catch {
+        parsedJson = null;
+      }
+    }
+
+    res.json({
+      ok: upstream.ok,
+      status: upstream.status,
+      statusText: upstream.statusText,
+      latencyMs,
+      host,
+      path: normalizedPath,
+      url: targetUrl,
+      contentType,
+      truncated,
+      data: parsedJson ?? clippedText,
+    });
+  } catch (err: any) {
+    res.status(502).json({
+      ok: false,
+      status: 502,
+      latencyMs: Date.now() - start,
+      host,
+      path: normalizedPath,
+      url: targetUrl,
+      error: err.message || 'Upstream request failed',
+    });
+  }
+});
+
+/**
+ * GET /api/roblox/web-apis/health
+ * Probes all testable Roblox Web API domains in parallel and returns live latency & HTTP status
+ */
+app.get('/api/roblox/web-apis/health', async (_req: Request, res: Response) => {
+  const cacheKey = 'roblox_web_apis_batch_health';
+  const cached = getCached(cacheKey);
+  if (cached) return res.json(cached);
+
+  const testable = ROBLOX_WEB_API_SITES.filter((s) => Boolean(s.samplePath));
+  const results = await Promise.all(
+    testable.map(async (site) => {
+      const start = Date.now();
+      try {
+        const resp = await fetch(`https://${site.host}${site.samplePath}`, {
+          method: 'GET',
+          headers: ROBLOX_HEADERS,
+          signal: AbortSignal.timeout(4000),
+        });
+        return {
+          host: site.host,
+          status: resp.ok ? ('operational' as const) : ('degraded' as const),
+          statusCode: resp.status,
+          latencyMs: Date.now() - start,
+        };
+      } catch {
+        return {
+          host: site.host,
+          status: 'degraded' as const,
+          statusCode: 504,
+          latencyMs: Date.now() - start,
+        };
+      }
+    })
+  );
+
+  const payload = {
+    testedAt: Date.now(),
+    results,
+  };
+  setCached(cacheKey, payload, 30);
+  res.json(payload);
+});
+
+/**
+ * GET /api/roblox/games/autocomplete?q=...
+ * Live experience title autocomplete from apis.roblox.com/games-autocomplete
+ */
+app.get('/api/roblox/games/autocomplete', async (req: Request, res: Response) => {
+  const q = String(req.query.q || '').trim();
+  if (!q) return res.json({ entries: [] });
+
+  const cacheKey = `games_autocomplete_${q.toLowerCase()}`;
+  const cached = getCached(cacheKey);
+  if (cached) return res.json(cached);
+
+  try {
+    const resp = await fetch(
+      `https://apis.roblox.com/games-autocomplete/v1/get-suggestion/${encodeURIComponent(q)}`,
+      { headers: ROBLOX_HEADERS, signal: AbortSignal.timeout(4000) }
+    );
+    if (!resp.ok) return res.json({ entries: [] });
+    const data = (await resp.json().catch(() => null)) as { entries?: any[] } | null;
+    const payload = { entries: Array.isArray(data?.entries) ? data.entries : [] };
+    setCached(cacheKey, payload, 60);
+    res.json(payload);
+  } catch {
+    res.json({ entries: [] });
   }
 });
 
