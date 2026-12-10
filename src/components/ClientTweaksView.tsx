@@ -31,6 +31,7 @@ import {
   GraphicsApiOption,
   LightingTechOption,
   MATERIAL_YOU_PRESETS,
+  MATERIAL_YOU_QUICK_SWATCHES,
   MaterialYouPreset,
   ParsedTweaksImport,
   TextureQualityOption,
@@ -665,6 +666,52 @@ export const ClientTweaksView: React.FC<ClientTweaksViewProps> = ({
                 {isDarkMode ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
                 <span>{isDarkMode ? 'Light Surface' : 'Dark Surface'}</span>
               </button>
+            </div>
+          </div>
+
+          {/* Instant Preset Color Swatches Strip */}
+          <div className="p-3.5 rounded-2xl bg-neutral-50 dark:bg-[#202124] border border-neutral-200/80 dark:border-neutral-800 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+                Instant Color Swatches
+              </span>
+              <span className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
+                {tweaks.materialAccentName} · {tweaks.materialAccentHex.toUpperCase()}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                ...MATERIAL_YOU_QUICK_SWATCHES,
+                ...customPresets.map((cp) => ({ name: cp.name, hex: cp.hex })),
+              ].map((swatch) => {
+                const isSelected =
+                  tweaks.materialAccentHex.toLowerCase() === swatch.hex.toLowerCase();
+                return (
+                  <button
+                    key={`${swatch.name}-${swatch.hex}`}
+                    type="button"
+                    onClick={() => {
+                      patch({
+                        materialAccentHex: swatch.hex,
+                        materialAccentName: swatch.name,
+                      });
+                      onNotify?.(`Applied "${swatch.name}" Material You accent.`);
+                    }}
+                    title={`${swatch.name} (${swatch.hex.toUpperCase()})`}
+                    aria-label={`Apply ${swatch.name} color swatch`}
+                    aria-pressed={isSelected}
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-white transition-transform hover:scale-110 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--moon-accent)] ${
+                      isSelected
+                        ? 'ring-2 ring-offset-2 ring-neutral-900 dark:ring-white ring-offset-neutral-50 dark:ring-offset-[#202124] scale-105'
+                        : 'border border-black/15 dark:border-white/20'
+                    }`}
+                    style={{ backgroundColor: swatch.hex }}
+                  >
+                    {isSelected && <Check className="w-4 h-4 drop-shadow-xs" />}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

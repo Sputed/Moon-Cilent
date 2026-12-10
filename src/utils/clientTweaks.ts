@@ -101,6 +101,21 @@ export const MATERIAL_YOU_PRESETS: MaterialYouPreset[] = [
   { id: 'golden-amber', name: 'Golden Amber', hex: '#d97706', description: 'Warm sunlit ochre accent' },
 ];
 
+export const MATERIAL_YOU_QUICK_SWATCHES: { name: string; hex: string }[] = [
+  { name: 'Pixel Blue', hex: '#1a73e8' },
+  { name: 'Sky Cyan', hex: '#0ea5e9' },
+  { name: 'Teal Lagoon', hex: '#14b8a6' },
+  { name: 'Emerald Mint', hex: '#10b981' },
+  { name: 'Botanical Sage', hex: '#65a30d' },
+  { name: 'Golden Amber', hex: '#d97706' },
+  { name: 'Sunset Tangerine', hex: '#ea580c' },
+  { name: 'Coral Terracotta', hex: '#dc2626' },
+  { name: 'Crimson Rose', hex: '#e11d48' },
+  { name: 'Sakura Pink', hex: '#db2777' },
+  { name: 'Royal Amethyst', hex: '#7c3aed' },
+  { name: 'Midnight Indigo', hex: '#4f46e5' },
+];
+
 const STORAGE_KEY = 'moon_client_tweaks_v1';
 
 const VALID_GRAPHICS_APIS: GraphicsApiOption[] = ['Auto', 'D3D11', 'Vulkan', 'Metal', 'OpenGL'];
